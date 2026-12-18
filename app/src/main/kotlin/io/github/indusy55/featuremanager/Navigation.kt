@@ -83,6 +83,7 @@ import io.github.indusy55.featuremanager.ui.navigation.detailPaneMetadata
 import io.github.indusy55.featuremanager.ui.navigation.listPaneMetadata
 import io.github.indusy55.featuremanager.ui.navigation.topLevelMetadata
 import io.github.indusy55.featuremanager.ui.rememberAdaptiveLayout
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.NavigationBar
 import top.yukonga.miuix.kmp.basic.NavigationBarDisplayMode
@@ -344,7 +345,13 @@ fun MainNavigation() {
                     }
                 }
                 LaunchedEffect(detailOpen) {
-                    if (!detailOpen) {
+                    if (detailOpen) {
+                        if (!committingBack.value && detailBackProgress.value > 0f) {
+                            detailBackProgress.snapTo(0f)
+                        }
+                    } else {
+                        // Keep the outgoing pane offscreen until the scene is disposed.
+                        delay(350)
                         detailBackProgress.snapTo(0f)
                     }
                 }
