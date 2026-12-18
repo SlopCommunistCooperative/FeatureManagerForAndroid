@@ -129,6 +129,8 @@
     <string name="features_snack_deleted">Deleted custom feature “%1$s”</string>
     <string name="features_delete_title">Delete custom feature</string>
     <string name="features_delete_message">Delete “%1$s”? Rules using it in apps and templates will also be removed.</string>
+    <string name="features_not_found_title">Feature not found</string>
+    <string name="features_not_found_message">This feature may have been deleted.</string>
     <string name="custom_feature_add_title">Add custom feature</string>
 
     <!-- App rules -->
@@ -138,6 +140,8 @@
     <string name="placeholder_apps_message">Select an app on the left to view or edit its feature rules.</string>
     <string name="placeholder_templates_title">Select a template</string>
     <string name="placeholder_templates_message">Select a template on the left to edit it, or create a new one.</string>
+    <string name="placeholder_features_title">Select a feature</string>
+    <string name="placeholder_features_message">Select a feature on the left to view its details.</string>
     <string name="feature_name_hint">e.g. org.chromium.arc</string>
     <string name="custom_feature_id_label">Feature name</string>
     <string name="custom_feature_display_name_label">Display name</string>

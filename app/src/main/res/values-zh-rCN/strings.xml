@@ -129,6 +129,8 @@
     <string name="features_snack_deleted">已删除自定义特性“%1$s”</string>
     <string name="features_delete_title">删除自定义特性</string>
     <string name="features_delete_message">删除“%1$s”？应用和模板中使用它的规则也会被移除。</string>
+    <string name="features_not_found_title">特性不存在</string>
+    <string name="features_not_found_message">该特性可能已被删除。</string>
     <string name="custom_feature_add_title">添加自定义特性</string>
 
     <!-- 应用规则 -->
@@ -138,6 +140,8 @@
     <string name="placeholder_apps_message">从左侧选择应用以查看或编辑特性规则。</string>
     <string name="placeholder_templates_title">选择一个模板</string>
     <string name="placeholder_templates_message">从左侧选择模板进行编辑，或新建模板。</string>
+    <string name="placeholder_features_title">选择一个特性</string>
+    <string name="placeholder_features_message">从左侧选择特性以查看详情。</string>
     <string name="feature_name_hint">例如 org.chromium.arc</string>
     <string name="custom_feature_id_label">特性标识</string>
     <string name="custom_feature_display_name_label">显示名称</string>

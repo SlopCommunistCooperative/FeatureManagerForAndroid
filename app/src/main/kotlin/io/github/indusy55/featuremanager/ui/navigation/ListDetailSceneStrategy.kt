@@ -30,6 +30,7 @@ import androidx.navigation3.scene.Scene
 import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 import io.github.indusy55.featuremanager.R
+import io.github.indusy55.featuremanager.ui.FeatureIcon
 import io.github.indusy55.featuremanager.ui.LocalListPane
 import io.github.indusy55.featuremanager.ui.components.EmptyState
 import io.github.indusy55.featuremanager.ui.theme.AppSpacing
@@ -45,7 +46,7 @@ const val TOP_LEVEL_TAB_KEY = "featuremanager.topLevelTab"
 const val ROLE_HOME = "list:home"
 const val ROLE_APPS = "list:apps"
 const val ROLE_TEMPLATES = "list:templates"
-const val ROLE_FEATURES = "tab:features"
+const val ROLE_FEATURES = "list:features"
 const val ROLE_SETTINGS = "tab:settings"
 const val ROLE_DETAIL = "detail"
 
@@ -192,15 +193,33 @@ private data class ListDetailScene<T : Any>(
 @Composable
 private fun ListDetailPlaceholder(role: String) {
     val isTemplates = role == ROLE_TEMPLATES
+    val isFeatures = role == ROLE_FEATURES
     val titleText = stringResource(
-        if (isTemplates) R.string.template_detail_title else R.string.rules_detail_title
+        when {
+            isTemplates -> R.string.template_detail_title
+            isFeatures -> R.string.features_title
+            else -> R.string.rules_detail_title
+        }
     )
     val emptyTitle = stringResource(
-        if (isTemplates) R.string.placeholder_templates_title else R.string.placeholder_apps_title
+        when {
+            isTemplates -> R.string.placeholder_templates_title
+            isFeatures -> R.string.placeholder_features_title
+            else -> R.string.placeholder_apps_title
+        }
     )
     val emptyMessage = stringResource(
-        if (isTemplates) R.string.placeholder_templates_message else R.string.placeholder_apps_message
+        when {
+            isTemplates -> R.string.placeholder_templates_message
+            isFeatures -> R.string.placeholder_features_message
+            else -> R.string.placeholder_apps_message
+        }
     )
+    val icon = when {
+        isTemplates -> MiuixIcons.Folder
+        isFeatures -> FeatureIcon
+        else -> MiuixIcons.GridView
+    }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = { SmallTopAppBar(title = titleText) }
@@ -210,7 +229,7 @@ private fun ListDetailPlaceholder(role: String) {
             contentAlignment = Alignment.Center
         ) {
             EmptyState(
-                icon = if (isTemplates) MiuixIcons.Folder else MiuixIcons.GridView,
+                icon = icon,
                 title = emptyTitle,
                 message = emptyMessage,
                 modifier = Modifier.padding(AppSpacing.xxl)

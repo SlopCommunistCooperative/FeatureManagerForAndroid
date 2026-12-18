@@ -15,3 +15,5 @@ data object SettingsTab : NavKey
 data class AppRulesScreen(val packageName: String) : NavKey
 
 data class TemplateEditorScreen(val templateId: String?) : NavKey
+
+data class FeatureDetailScreen(val featureName: String) : NavKey

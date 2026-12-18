@@ -58,10 +58,12 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.indusy55.featuremanager.data.AppListRepository
 import io.github.indusy55.featuremanager.service.FrameworkService
+import io.github.indusy55.featuremanager.ui.FeatureIcon
 import io.github.indusy55.featuremanager.ui.HomeIcon
 import io.github.indusy55.featuremanager.ui.LocalTwoPane
 import io.github.indusy55.featuremanager.ui.main.AppRulesScreen
 import io.github.indusy55.featuremanager.ui.main.AppsScreen
+import io.github.indusy55.featuremanager.ui.main.FeatureDetailScreen
 import io.github.indusy55.featuremanager.ui.main.FeaturesScreen
 import io.github.indusy55.featuremanager.ui.main.HomeScreen
 import io.github.indusy55.featuremanager.ui.main.SettingsScreen
@@ -97,7 +99,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.GridView
-import top.yukonga.miuix.kmp.icon.extended.Layers
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -128,7 +129,7 @@ private data object TemplatesRoute : TopLevelRoute {
 private data object FeaturesRoute : TopLevelRoute {
     override val key: NavKey = FeaturesTab
     override val labelRes: Int = R.string.nav_features
-    override val icon: ImageVector = MiuixIcons.Layers
+    override val icon: ImageVector = FeatureIcon
 }
 
 private data object SettingsRoute : TopLevelRoute {
@@ -231,8 +232,16 @@ fun MainNavigation() {
                     onOpenTemplateEditor = { id -> nav.openDetail(TemplateEditorScreen(id)) }
                 )
             }
-            entry<FeaturesTab>(metadata = topLevelMetadata(ROLE_FEATURES)) {
-                FeaturesScreen()
+            entry<FeaturesTab>(metadata = listPaneMetadata(ROLE_FEATURES)) {
+                FeaturesScreen(
+                    onOpenFeature = { name -> nav.openDetail(FeatureDetailScreen(name)) }
+                )
+            }
+            entry<FeatureDetailScreen>(metadata = detailPaneMetadata()) { key ->
+                FeatureDetailScreen(
+                    featureName = key.featureName,
+                    onBack = onBack
+                )
             }
             entry<SettingsTab>(metadata = topLevelMetadata(ROLE_SETTINGS)) {
                 SettingsScreen()
@@ -285,7 +294,9 @@ fun MainNavigation() {
                 val committingBack = remember { mutableStateOf(false) }
                 val scope = rememberCoroutineScope()
                 val detailOpen = nav.backStack.lastOrNull().let {
-                    it is AppRulesScreen || it is TemplateEditorScreen
+                    it is AppRulesScreen ||
+                        it is TemplateEditorScreen ||
+                        it is FeatureDetailScreen
                 }
                 val currentDetailOpen = rememberUpdatedState(detailOpen)
                 val animatedBack: () -> Unit = remember(
@@ -528,6 +539,7 @@ private fun NavKey.encodeNavKey(): String = when (this) {
     SettingsTab -> "settings"
     is AppRulesScreen -> "app:$packageName"
     is TemplateEditorScreen -> "template:${templateId.orEmpty()}"
+    is FeatureDetailScreen -> "feature:$featureName"
     else -> "unknown"
 }
 
@@ -543,6 +555,9 @@ private fun decodeNavKey(raw: String): NavKey? = when {
     raw.startsWith("template:") -> TemplateEditorScreen(
         raw.removePrefix("template:").takeIf { it.isNotEmpty() }
     )
+    raw.startsWith("feature:") -> raw.removePrefix("feature:")
+        .takeIf { it.isNotEmpty() }
+        ?.let(::FeatureDetailScreen)
     else -> null
 }
 

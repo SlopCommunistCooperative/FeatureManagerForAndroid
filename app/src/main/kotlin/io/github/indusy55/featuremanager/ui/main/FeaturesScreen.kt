@@ -1,6 +1,7 @@
 package io.github.indusy55.featuremanager.ui.main
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -49,6 +51,7 @@ import io.github.indusy55.featuremanager.i18n.resolveDescription
 import io.github.indusy55.featuremanager.i18n.resolveLabel
 import io.github.indusy55.featuremanager.i18n.resolveTitle
 import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
+import io.github.indusy55.featuremanager.ui.FeatureIcon
 import io.github.indusy55.featuremanager.ui.PinnedFilterHeader
 import io.github.indusy55.featuremanager.ui.components.CustomFeatureDialog
 import io.github.indusy55.featuremanager.ui.components.EmptyState
@@ -71,7 +74,6 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Delete
-import top.yukonga.miuix.kmp.icon.extended.Layers
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -83,7 +85,10 @@ private enum class FeatureFilter {
 }
 
 @Composable
-fun FeaturesScreen(modifier: Modifier = Modifier) {
+fun FeaturesScreen(
+    onOpenFeature: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val repo = remember(context) { FeatureRepository.get(context) }
@@ -203,7 +208,7 @@ fun FeaturesScreen(modifier: Modifier = Modifier) {
                         val customEmpty = filter == FeatureFilter.CUSTOM && keyword.isEmpty()
                         item(key = "empty", contentType = "empty") {
                             EmptyState(
-                                icon = if (customEmpty) MiuixIcons.Layers else MiuixIcons.Search,
+                                icon = if (customEmpty) FeatureIcon else MiuixIcons.Search,
                                 title = stringResource(
                                     if (customEmpty) {
                                         R.string.features_custom_empty_title
@@ -252,6 +257,7 @@ fun FeaturesScreen(modifier: Modifier = Modifier) {
                                     isCustom = isCustom,
                                     first = index == 0,
                                     last = index == categoryItems.lastIndex,
+                                    onClick = { onOpenFeature(item.spec.name) },
                                     onDelete = if (isCustom) {
                                         { pendingDelete = item.spec.name }
                                     } else {
@@ -345,6 +351,7 @@ private fun FeatureCatalogRow(
     isCustom: Boolean,
     first: Boolean,
     last: Boolean,
+    onClick: () -> Unit,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -366,6 +373,7 @@ private fun FeatureCatalogRow(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onClick)
                     .padding(
                         start = AppSpacing.lg,
                         end = if (onDelete != null) AppSpacing.xs else AppSpacing.lg,

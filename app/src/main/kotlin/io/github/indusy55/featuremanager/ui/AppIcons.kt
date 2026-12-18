@@ -39,3 +39,28 @@ val HomeIcon: ImageVector by lazy {
         }
     }.build()
 }
+
+/** Outlined four-point capability icon matching the Miuix 24dp line-icon style. */
+val FeatureIcon: ImageVector by lazy {
+    ImageVector.Builder(
+        name = "Feature",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f
+    ).apply {
+        path(
+            stroke = SolidColor(Color.Black),
+            strokeLineWidth = 1.9f,
+            strokeLineCap = StrokeCap.Round,
+            strokeLineJoin = StrokeJoin.Round
+        ) {
+            moveTo(12f, 3.2f)
+            curveTo(12.8f, 8.2f, 15.8f, 11.2f, 20.8f, 12f)
+            curveTo(15.8f, 12.8f, 12.8f, 15.8f, 12f, 20.8f)
+            curveTo(11.2f, 15.8f, 8.2f, 12.8f, 3.2f, 12f)
+            curveTo(8.2f, 11.2f, 11.2f, 8.2f, 12f, 3.2f)
+            close()
+        }
+    }.build()
+}
