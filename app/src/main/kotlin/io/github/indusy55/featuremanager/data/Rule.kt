@@ -1,6 +1,9 @@
 package io.github.indusy55.featuremanager.data
 
+import android.content.Context
 import android.content.pm.PackageManager
+import androidx.annotation.StringRes
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.core.ConfigContract
 import io.github.indusy55.featuremanager.core.FeatureCatalog
 
@@ -25,6 +28,7 @@ data class AppFeatureConfig(
     val appliedTemplates: List<String> = emptyList(),
     val updatedAt: Long = 0L,
     val enabled: Boolean = true,
+    val featureLabels: Map<String, String> = emptyMap(),
 ) {
     val activeRules: Map<String, Decision>
         get() = rules.filterValues { it != Decision.DEFAULT }
@@ -60,44 +64,71 @@ data class AppFeatureConfig(
 
 data class FeatureTemplate(
     val id: String,
-    val name: String,
-    val subtitle: String,
-    val description: String,
+    val name: String = "",
+    val subtitle: String = "",
+    val description: String = "",
     val rules: Map<String, Decision>,
     val builtIn: Boolean = false,
-    val badge: String = ""
+    val badge: String = "",
+    @param:StringRes val nameRes: Int = 0,
+    @param:StringRes val subtitleRes: Int = 0,
+    @param:StringRes val descriptionRes: Int = 0,
+    @param:StringRes val badgeRes: Int = 0,
+    val featureLabels: Map<String, String> = emptyMap()
 ) {
     val enabledCount: Int
         get() = rules.values.count { it == Decision.FORCE_TRUE }
 
     val disabledCount: Int
         get() = rules.values.count { it == Decision.FORCE_FALSE }
+
+    fun displayName(context: Context): String =
+        if (nameRes != 0) context.getString(nameRes) else name
+
+    fun displaySubtitle(context: Context): String =
+        if (subtitleRes != 0) context.getString(subtitleRes) else subtitle
+
+    fun displayDescription(context: Context): String =
+        if (descriptionRes != 0) context.getString(descriptionRes) else description
+
+    fun displayBadge(context: Context): String =
+        if (badgeRes != 0) context.getString(badgeRes) else badge
 }
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("跟随系统"),
-    LIGHT("浅色模式"),
-    DARK("深色模式")
+/** Keeps only non-blank labels whose feature still has an active rule. */
+fun cleanFeatureLabels(
+    labels: Map<String, String>,
+    activeFeatures: Collection<String>
+): Map<String, String> {
+    if (labels.isEmpty() || activeFeatures.isEmpty()) return emptyMap()
+    val active = activeFeatures.toSet()
+    val cleaned = LinkedHashMap<String, String>()
+    for ((key, value) in labels) {
+        if (key in active) {
+            val trimmed = value.trim()
+            if (trimmed.isNotEmpty()) cleaned[key] = trimmed
+        }
+    }
+    return cleaned
 }
 
-enum class AccentStyle(val label: String) {
-    INDIGO("靛青 (默认)"),
-    TEAL("青碧"),
-    AMBER("琥珀"),
-    CRIMSON("绯红"),
-    VIOLET("紫罗兰")
+enum class ThemeMode(@param:StringRes val labelRes: Int) {
+    SYSTEM(R.string.settings_theme_system),
+    LIGHT(R.string.settings_theme_light),
+    DARK(R.string.settings_theme_dark)
 }
 
 data class AppearanceSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val pureBlackDark: Boolean = false,
-    val accentStyle: AccentStyle = AccentStyle.INDIGO,
     val homeGridColumns: Int = 4,
     val compactCards: Boolean = false,
     val showSystemAppsByDefault: Boolean = false,
     val autoRequestScopeOnSave: Boolean = true
 )
+
+const val LOADED_FRESH_MS = 15 * 60 * 1000L
 
 data class LoadedProcessState(
     val packageName: String,
@@ -107,7 +138,29 @@ data class LoadedProcessState(
     val addedCount: Int = 0,
     val removedCount: Int = 0,
     val rulesFingerprint: String = ""
-)
+) {
+    fun matchesRules(configRevision: Int, expectedFingerprint: String?): Boolean =
+        if (!expectedFingerprint.isNullOrBlank()) {
+            rulesFingerprint == expectedFingerprint
+        } else {
+            configVersion == configRevision
+        }
+
+    fun isFresh(now: Long = System.currentTimeMillis()): Boolean =
+        timestamp > 0L && now >= timestamp && now - timestamp < LOADED_FRESH_MS
+
+    fun isFreshlyLoaded(
+        configRevision: Int,
+        expectedFingerprint: String?,
+        now: Long = System.currentTimeMillis()
+    ): Boolean = isFresh(now) && matchesRules(configRevision, expectedFingerprint)
+}
+
+fun AppFeatureConfig.isFreshlyLoaded(
+    loaded: LoadedProcessState?,
+    configRevision: Int,
+    now: Long = System.currentTimeMillis()
+): Boolean = loaded != null && enabled && loaded.isFreshlyLoaded(configRevision, fingerprint, now)
 
 data class PersistedAppState(
     val revision: Int = 1,
@@ -123,11 +176,6 @@ data class PersistedAppState(
 object BuiltinTemplates {
     val VARIANT_PC = FeatureTemplate(
         id = "builtin_variant_pc",
-        name = "PC 桌面端变体 (Desktop / ARC)",
-        subtitle = "Variant -> PC",
-        badge = "常用推荐",
-        description = "开启 PC 形态、ChromeOS ARC 容器与自由多窗口特性，同时移除 TV / 手表 / 车机与蜂窝电话标识，让应用切换至桌面大屏多栏交互模式。",
-        builtIn = true,
         rules = linkedMapOf(
             PackageManager.FEATURE_PC to Decision.FORCE_TRUE,
             FeatureCatalog.FEATURE_CHROME_ARC to Decision.FORCE_TRUE,
@@ -145,16 +193,16 @@ object BuiltinTemplates {
             PackageManager.FEATURE_WATCH to Decision.FORCE_FALSE,
             PackageManager.FEATURE_AUTOMOTIVE to Decision.FORCE_FALSE,
             PackageManager.FEATURE_TELEPHONY to Decision.FORCE_FALSE
-        )
+        ),
+        builtIn = true,
+        nameRes = R.string.template_pc_name,
+        subtitleRes = R.string.template_pc_subtitle,
+        descriptionRes = R.string.template_pc_desc,
+        badgeRes = R.string.template_pc_badge
     )
 
     val VARIANT_TV = FeatureTemplate(
         id = "builtin_variant_tv",
-        name = "TV 电视端变体 (Leanback / Television)",
-        subtitle = "Variant -> TV",
-        badge = "常用推荐",
-        description = "注入 Android TV Leanback 与 Television 特性，屏蔽触摸屏与蜂窝电话特性，使音视频及综合应用进入大屏电视端/遥控器界面。",
-        builtIn = true,
         rules = linkedMapOf(
             PackageManager.FEATURE_LEANBACK to Decision.FORCE_TRUE,
             PackageManager.FEATURE_LEANBACK_ONLY to Decision.FORCE_TRUE,
@@ -173,16 +221,16 @@ object BuiltinTemplates {
             PackageManager.FEATURE_WATCH to Decision.FORCE_FALSE,
             PackageManager.FEATURE_AUTOMOTIVE to Decision.FORCE_FALSE,
             PackageManager.FEATURE_TELEPHONY to Decision.FORCE_FALSE
-        )
+        ),
+        builtIn = true,
+        nameRes = R.string.template_tv_name,
+        subtitleRes = R.string.template_tv_subtitle,
+        descriptionRes = R.string.template_tv_desc,
+        badgeRes = R.string.template_tv_badge
     )
 
     val VARIANT_TABLET = FeatureTemplate(
         id = "builtin_variant_tablet",
-        name = "平板/折叠屏多窗变体 (Tablet)",
-        subtitle = "Variant -> Tablet",
-        badge = "大屏优化",
-        description = "保留完整多点触控并开启自由窗口与横屏支持，同时屏蔽蜂窝通信、TV 与 PC 独占容器标识，适用于平板横屏分栏适配。",
-        builtIn = true,
         rules = linkedMapOf(
             PackageManager.FEATURE_TOUCHSCREEN to Decision.FORCE_TRUE,
             PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH to Decision.FORCE_TRUE,
@@ -198,16 +246,16 @@ object BuiltinTemplates {
             FeatureCatalog.FEATURE_CHROME_ARC to Decision.FORCE_FALSE,
             PackageManager.FEATURE_WATCH to Decision.FORCE_FALSE,
             PackageManager.FEATURE_AUTOMOTIVE to Decision.FORCE_FALSE
-        )
+        ),
+        builtIn = true,
+        nameRes = R.string.template_tablet_name,
+        subtitleRes = R.string.template_tablet_subtitle,
+        descriptionRes = R.string.template_tablet_desc,
+        badgeRes = R.string.template_tablet_badge
     )
 
     val VARIANT_PHONE = FeatureTemplate(
         id = "builtin_variant_phone",
-        name = "标准手机变体 (Mobile Phone)",
-        subtitle = "Variant -> Phone",
-        badge = "还原手机",
-        description = "在平板、车机或电视盒上伪装为标准触控手机，关闭 PC / TV / 车载特性并启用触摸屏与电话特性。",
-        builtIn = true,
         rules = linkedMapOf(
             PackageManager.FEATURE_TOUCHSCREEN to Decision.FORCE_TRUE,
             PackageManager.FEATURE_TOUCHSCREEN_MULTITOUCH to Decision.FORCE_TRUE,
@@ -223,16 +271,16 @@ object BuiltinTemplates {
             PackageManager.FEATURE_LEANBACK_ONLY to Decision.FORCE_FALSE,
             PackageManager.FEATURE_AUTOMOTIVE to Decision.FORCE_FALSE,
             PackageManager.FEATURE_WATCH to Decision.FORCE_FALSE
-        )
+        ),
+        builtIn = true,
+        nameRes = R.string.template_phone_name,
+        subtitleRes = R.string.template_phone_subtitle,
+        descriptionRes = R.string.template_phone_desc,
+        badgeRes = R.string.template_phone_badge
     )
 
     val VARIANT_AUTOMOTIVE = FeatureTemplate(
         id = "builtin_variant_automotive",
-        name = "车载信息娱乐变体 (Automotive)",
-        subtitle = "Variant -> Car",
-        badge = "车机模式",
-        description = "开启 Android Automotive 车载硬件形态与横屏GPS特性，用于测试或启用应用的车载大字号驾驶模式界面。",
-        builtIn = true,
         rules = linkedMapOf(
             PackageManager.FEATURE_AUTOMOTIVE to Decision.FORCE_TRUE,
             PackageManager.FEATURE_SCREEN_LANDSCAPE to Decision.FORCE_TRUE,
@@ -243,7 +291,12 @@ object BuiltinTemplates {
             PackageManager.FEATURE_TELEVISION to Decision.FORCE_FALSE,
             PackageManager.FEATURE_LEANBACK to Decision.FORCE_FALSE,
             PackageManager.FEATURE_WATCH to Decision.FORCE_FALSE
-        )
+        ),
+        builtIn = true,
+        nameRes = R.string.template_automotive_name,
+        subtitleRes = R.string.template_automotive_subtitle,
+        descriptionRes = R.string.template_automotive_desc,
+        badgeRes = R.string.template_automotive_badge
     )
 
     val ALL: List<FeatureTemplate> = listOf(

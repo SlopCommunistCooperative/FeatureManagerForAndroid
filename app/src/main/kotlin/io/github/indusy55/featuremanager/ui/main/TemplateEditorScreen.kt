@@ -1,71 +1,72 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package io.github.indusy55.featuremanager.ui.main
-import androidx.compose.foundation.layout.WindowInsets
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import io.github.indusy55.featuremanager.i18n.Text
-import io.github.indusy55.featuremanager.i18n.i18n
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.indusy55.featuremanager.core.ConfigContract
-import io.github.indusy55.featuremanager.core.FeatureCategory
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.data.AppListRepository
 import io.github.indusy55.featuremanager.data.Decision
 import io.github.indusy55.featuremanager.data.FeatureRepository
 import io.github.indusy55.featuremanager.data.FeatureTemplate
-import io.github.indusy55.featuremanager.ui.components.BadgeTone
+import io.github.indusy55.featuremanager.data.cleanFeatureLabels
+import io.github.indusy55.featuremanager.i18n.resolveDescription
+import io.github.indusy55.featuremanager.i18n.resolveLabel
+import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
+import io.github.indusy55.featuremanager.ui.components.AppTextField
+import io.github.indusy55.featuremanager.ui.components.CustomFeatureDialog
+import io.github.indusy55.featuremanager.ui.components.DecisionMapSaver
 import io.github.indusy55.featuremanager.ui.components.EmptyState
-import io.github.indusy55.featuremanager.ui.components.FeatureRuleRow
 import io.github.indusy55.featuremanager.ui.components.SearchField
-import io.github.indusy55.featuremanager.ui.components.SectionHeader
-import io.github.indusy55.featuremanager.ui.components.StatusBadge
+import io.github.indusy55.featuremanager.ui.components.StringMapSaver
+import io.github.indusy55.featuremanager.ui.components.TextActionButton
+import io.github.indusy55.featuremanager.ui.components.featureRuleItems
+import io.github.indusy55.featuremanager.ui.theme.AppLayout
+import io.github.indusy55.featuremanager.ui.theme.AppSpacing
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.Folder
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun TemplateEditorScreen(
     templateId: String?,
@@ -73,6 +74,7 @@ fun TemplateEditorScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val repo = remember(context) { FeatureRepository.get(context) }
     val appRepo = remember(context) { AppListRepository.get(context) }
     val state by repo.stateFlow.collectAsStateWithLifecycle()
@@ -84,324 +86,376 @@ fun TemplateEditorScreen(
     } else {
         state.allTemplates.firstOrNull { it.id == templateId }
     }
-    val isBuiltInSource = source != null && source.builtIn && source.id == templateId
+    val templateMissing = templateId != null && source == null
 
-    var editingId by remember(templateId) { mutableStateOf(templateId) }
-    var name by remember(templateId) { mutableStateOf(source?.name.orEmpty()) }
-    var subtitle by remember(templateId) { mutableStateOf(source?.subtitle.orEmpty()) }
-    var description by remember(templateId) { mutableStateOf(source?.description.orEmpty()) }
-    var rules by remember(templateId) {
+    var editingId by rememberSaveable(templateId) { mutableStateOf(templateId) }
+    var name by rememberSaveable(templateId) {
+        mutableStateOf(source?.displayName(context).orEmpty())
+    }
+    var subtitle by rememberSaveable(templateId) {
+        mutableStateOf(source?.displaySubtitle(context).orEmpty())
+    }
+    var description by rememberSaveable(templateId) {
+        mutableStateOf(source?.displayDescription(context).orEmpty())
+    }
+    var rules by rememberSaveable(templateId, stateSaver = DecisionMapSaver) {
         mutableStateOf<Map<String, Decision>>(LinkedHashMap(source?.rules.orEmpty()))
     }
-    var customFeatureName by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var featureLabels by rememberSaveable(templateId, stateSaver = StringMapSaver) {
+        mutableStateOf(source?.featureLabels ?: emptyMap())
+    }
+    var query by rememberSaveable(templateId) { mutableStateOf("") }
+    var showDeleteConfirm by rememberSaveable(templateId) { mutableStateOf(false) }
+    var showFeatureDialog by rememberSaveable(templateId) { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(templateId, source?.id) {
-        val template = source ?: return@LaunchedEffect
-        name = template.name
-        subtitle = template.subtitle
-        description = template.description
-        rules = LinkedHashMap(template.rules)
+    val editingBuiltIn = editingId != null &&
+        state.allTemplates.firstOrNull { it.id == editingId }?.builtIn == true
+    val editableCustom = editingId?.let { id ->
+        state.customTemplates.firstOrNull { it.id == id }
     }
-    LaunchedEffect(Unit) { appRepo.ensureLoaded() }
 
     fun notify(message: String) {
-        scope.launch { snackbarHostState.showSnackbar(message.i18n()) }
+        scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
-    val editableCustom = if (editingId == null) {
-        null
-    } else {
-        state.customTemplates.firstOrNull { it.id == editingId }
-    }
-
-    fun setDecision(feature: String, decision: Decision) {
+    fun setDecision(feature: String, decision: Decision, label: String? = null) {
         val next = LinkedHashMap(rules)
+        val nextLabels = featureLabels.toMutableMap()
         if (decision == Decision.DEFAULT) {
             next.remove(feature)
+            nextLabels.remove(feature)
         } else {
             next[feature] = decision
+            if (label != null) {
+                val cleanLabel = label.trim()
+                if (cleanLabel.isEmpty()) {
+                    nextLabels.remove(feature)
+                } else {
+                    nextLabels[feature] = cleanLabel
+                }
+            }
         }
         rules = next
-    }
-
-    fun addCustomFeature() {
-        val feature = customFeatureName.trim()
-        if (!ConfigContract.isValidPackageName(feature)) {
-            notify("Feature 名称无效，请使用类似 org.chromium.arc 的格式")
-            return
-        }
-        if (rules.containsKey(feature)) {
-            notify("该 Feature 已存在")
-            return
-        }
-        val next = LinkedHashMap(rules)
-        next[feature] = Decision.FORCE_TRUE
-        rules = next
-        customFeatureName = ""
-        notify("已添加 Feature：$feature")
+        featureLabels = cleanFeatureLabels(nextLabels, next.keys)
     }
 
     fun saveTemplate() {
-        val finalName = name.trim().ifEmpty { "未命名模板" }
+        val finalName = name.trim().ifEmpty { resources.getString(R.string.template_untitled) }
+        val finalSubtitle = subtitle.trim().ifEmpty {
+            resources.getString(R.string.template_default_subtitle)
+        }
         val finalId = when {
-            editingId.isNullOrBlank() || isBuiltInSource -> "custom_${System.currentTimeMillis()}"
+            editingId.isNullOrBlank() || editingBuiltIn -> "custom_${System.currentTimeMillis()}"
             else -> editingId!!
         }
         val badge = when {
-            isBuiltInSource -> "内置副本"
-            else -> source?.badge?.takeIf { it.isNotBlank() } ?: "自定义"
+            editingBuiltIn -> resources.getString(R.string.template_builtin_copy_badge)
+            else -> editableCustom?.badge?.takeIf { it.isNotBlank() }
+                ?: resources.getString(R.string.badge_custom)
         }
+        val savedRules = rules.filterValues { it != Decision.DEFAULT }
+        val savedLabels = cleanFeatureLabels(featureLabels, savedRules.keys)
         repo.saveCustomTemplate(
             FeatureTemplate(
                 id = finalId,
                 name = finalName,
-                subtitle = subtitle.trim().ifEmpty { "自定义规则集" },
+                subtitle = finalSubtitle,
                 description = description.trim(),
-                rules = rules.filterValues { it != Decision.DEFAULT },
+                rules = savedRules,
                 builtIn = false,
-                badge = badge
+                badge = badge,
+                featureLabels = savedLabels
             )
         )
         editingId = finalId
-        notify("模板「$finalName」已保存")
+        name = finalName
+        subtitle = finalSubtitle
+        featureLabels = savedLabels
+        notify(resources.getString(R.string.template_editor_saved, finalName))
     }
 
-    val catalog = remember(deviceFeatures, rules) {
-        appRepo.buildCatalogWithDeviceState(rules.keys)
+    fun duplicateTemplate(template: FeatureTemplate) {
+        val copy = repo.duplicateAsCustomTemplate(template)
+        editingId = copy.id
+        name = copy.displayName(context)
+        subtitle = copy.displaySubtitle(context)
+        description = copy.displayDescription(context)
+        rules = LinkedHashMap(copy.rules)
+        featureLabels = cleanFeatureLabels(copy.featureLabels, copy.rules.keys)
+        notify(resources.getString(R.string.templates_duplicated, copy.displayName(context)))
+    }
+
+    val ruleKeys = rules.keys
+    val catalog = remember(deviceFeatures, ruleKeys, featureLabels) {
+        appRepo.buildCatalogWithDeviceState(
+            extraKeys = ruleKeys,
+            customLabels = featureLabels
+        )
     }
     val keyword = query.trim()
-    val grouped = remember(catalog, keyword) {
+    val grouped = remember(catalog, keyword, context) {
         catalog.filter { item ->
             keyword.isEmpty() ||
                 item.spec.name.contains(keyword, ignoreCase = true) ||
-                item.spec.label.contains(keyword, ignoreCase = true) ||
-                item.spec.description.contains(keyword, ignoreCase = true)
+                item.spec.resolveLabel(context).contains(keyword, ignoreCase = true) ||
+                item.spec.resolveDescription(context).contains(keyword, ignoreCase = true)
         }.groupBy { it.spec.category }
     }
-
     val title = when {
-        templateId == null -> "新建模板"
-        source == null -> "模板不存在"
-        isBuiltInSource -> "编辑模板（另存副本）"
-        else -> "编辑模板"
+        templateId == null -> stringResource(R.string.template_editor_new)
+        templateMissing -> stringResource(R.string.template_editor_not_found)
+        editingBuiltIn -> stringResource(R.string.template_editor_edit_copy)
+        else -> stringResource(R.string.template_editor_edit)
     }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0.dp),
-                title = {
-                    Text(text = title, style = MaterialTheme.typography.titleLarge)
-                },
+            AdaptiveTopAppBar(
+                title = title,
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
+                        Icon(
+                            imageVector = MiuixIcons.Back,
+                            contentDescription = stringResource(R.string.action_back),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 },
                 actions = {
-                    TextButton(onClick = { saveTemplate() }) {
-                        Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(6.dp))
-                        Text("保存")
+                    if (!templateMissing) {
+                        IconButton(onClick = { showFeatureDialog = true }) {
+                            Icon(
+                                imageVector = MiuixIcons.Add,
+                                contentDescription = stringResource(R.string.template_editor_add_custom_title),
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        TextActionButton(
+                            text = stringResource(R.string.action_save),
+                            onClick = { saveTemplate() },
+                            insideMargin = PaddingValues(horizontal = AppSpacing.md, vertical = 9.dp)
+                        )
                     }
                 }
             )
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(state = snackbarHostState) }
     ) { padding ->
-        if (templateId != null && source == null) {
-            EmptyState(
-                icon = Icons.Filled.Dashboard,
-                title = "模板不存在",
-                message = "该模板可能已被删除，请返回模板列表后重试。",
-                actionLabel = "返回",
-                onAction = onBack,
-                modifier = Modifier.padding(padding)
-            )
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .padding(padding)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        if (templateMissing) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
             ) {
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            OutlinedTextField(
+                EmptyState(
+                    icon = MiuixIcons.Folder,
+                    title = stringResource(R.string.template_editor_not_found),
+                    message = stringResource(R.string.template_editor_not_found_message),
+                    actionLabel = stringResource(R.string.action_back),
+                    onAction = onBack
+                )
+            }
+        } else {
+            val contentPadding = PaddingValues(
+                start = AppSpacing.md,
+                end = AppSpacing.md,
+                top = AppSpacing.md,
+                bottom = AppSpacing.xxl
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .widthIn(max = AppLayout.listMaxWidth)
+                        .fillMaxWidth()
+                        .imePadding(),
+                    state = rememberLazyListState(),
+                    contentPadding = contentPadding,
+                    verticalArrangement = Arrangement.Top
+                ) {
+                    item(key = "meta", contentType = "meta") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = AppSpacing.xl),
+                            verticalArrangement = Arrangement.spacedBy(AppSpacing.md)
+                        ) {
+                            AppTextField(
                                 value = name,
                                 onValueChange = { name = it },
-                                label = { Text("模板名称") },
-                                singleLine = true,
+                                label = stringResource(R.string.template_editor_name),
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
+                            AppTextField(
                                 value = subtitle,
                                 onValueChange = { subtitle = it },
-                                label = { Text("副标题") },
-                                singleLine = true,
+                                label = stringResource(R.string.template_editor_subtitle),
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(Modifier.height(10.dp))
-                            OutlinedTextField(
+                            AppTextField(
                                 value = description,
                                 onValueChange = { description = it },
-                                label = { Text("说明") },
+                                label = stringResource(R.string.template_editor_description),
+                                singleLine = false,
                                 minLines = 2,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            Spacer(Modifier.height(12.dp))
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                StatusBadge(
-                                    text = "开启 ${rules.values.count { it == Decision.FORCE_TRUE }}",
-                                    tone = BadgeTone.SUCCESS
-                                )
-                                StatusBadge(
-                                    text = "关闭 ${rules.values.count { it == Decision.FORCE_FALSE }}",
-                                    tone = BadgeTone.ERROR
-                                )
-                                StatusBadge(text = "共 ${rules.size} 条")
-                            }
-                            if (isBuiltInSource) {
-                                Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = stringResource(
+                                    R.string.configured_app_counts,
+                                    rules.values.count { it == Decision.FORCE_TRUE },
+                                    rules.values.count { it == Decision.FORCE_FALSE }
+                                ),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            if (editingBuiltIn) {
                                 Text(
-                                    text = "内置模板不可直接修改；保存后将创建一个新的自定义模板副本。",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    text = stringResource(R.string.template_editor_builtin_notice),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                 )
                             }
                             if (editableCustom != null) {
-                                Spacer(Modifier.height(12.dp))
-                                OutlinedButton(
-                                    onClick = { showDeleteConfirm = true },
-                                    modifier = Modifier.fillMaxWidth()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(AppSpacing.xs)
                                 ) {
-                                    Icon(
-                                        Icons.Filled.Delete,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                    TextActionButton(
+                                        text = stringResource(R.string.action_duplicate_template),
+                                        onClick = { duplicateTemplate(editableCustom) },
+                                        insideMargin = PaddingValues(
+                                            horizontal = AppSpacing.sm,
+                                            vertical = AppSpacing.sm
+                                        )
                                     )
-                                    Spacer(Modifier.size(6.dp))
-                                    Text("删除模板")
+                                    TextActionButton(
+                                        text = stringResource(R.string.template_editor_delete),
+                                        onClick = { showDeleteConfirm = true },
+                                        danger = true,
+                                        insideMargin = PaddingValues(
+                                            horizontal = AppSpacing.sm,
+                                            vertical = AppSpacing.sm
+                                        )
+                                    )
                                 }
                             }
                         }
                     }
-                }
 
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                        )
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text("添加自定义 Feature", style = MaterialTheme.typography.titleSmall)
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = "输入合法的 Feature 名称（例如 org.chromium.arc），添加后默认为强制开启。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                    stickyHeader(key = "search") {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MiuixTheme.colorScheme.surface)
+                                .padding(top = AppSpacing.xs, bottom = AppSpacing.sm)
+                        ) {
+                            SearchField(
+                                query = query,
+                                onQueryChange = { query = it },
+                                placeholder = stringResource(R.string.template_editor_search)
                             )
-                            Spacer(Modifier.height(10.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = customFeatureName,
-                                    onValueChange = { customFeatureName = it },
-                                    label = { Text("Feature 名称") },
-                                    placeholder = { Text("org.chromium.arc") },
-                                    singleLine = true,
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { addCustomFeature() }),
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Spacer(Modifier.size(8.dp))
-                                Button(onClick = { addCustomFeature() }) {
-                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.size(4.dp))
-                                    Text("添加")
-                                }
-                            }
                         }
                     }
-                }
 
-                item {
-                    SearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        placeholder = "搜索 Feature 名称或说明"
+                    featureRuleItems(
+                        grouped = grouped,
+                        rules = rules,
+                        onDecisionChange = { feature, decision ->
+                            setDecision(feature, decision)
+                        },
+                        onRemoveCustom = { feature ->
+                            val label = catalog
+                                .firstOrNull { it.spec.name == feature }
+                                ?.spec
+                                ?.resolveLabel(context)
+                                ?: feature
+                            setDecision(feature, Decision.DEFAULT)
+                            notify(resources.getString(R.string.snack_feature_removed, label))
+                        },
+                        compact = settings.compactCards
                     )
-                }
 
-                FeatureCategory.entries.forEach { category ->
-                    val categoryItems = grouped[category]
-                    if (!categoryItems.isNullOrEmpty()) {
-                        item {
-                            SectionHeader(
-                                title = category.title,
-                                subtitle = "${categoryItems.size} 项特性"
+                    if (grouped.isEmpty()) {
+                        item(key = "empty", contentType = "empty") {
+                            EmptyState(
+                                icon = MiuixIcons.Folder,
+                                title = stringResource(R.string.template_editor_empty_title),
+                                message = stringResource(R.string.template_editor_empty_message),
+                                modifier = Modifier.padding(vertical = AppSpacing.xxl)
                             )
                         }
-                        items(categoryItems, key = { it.spec.name }) { feature ->
-                            FeatureRuleRow(
-                                item = feature,
-                                decision = rules[feature.spec.name] ?: Decision.DEFAULT,
-                                onDecisionChange = { setDecision(feature.spec.name, it) },
-                                compact = settings.compactCards
-                            )
-                        }
-                    }
-                }
-
-                if (grouped.isEmpty()) {
-                    item {
-                        EmptyState(
-                            icon = Icons.Filled.Dashboard,
-                            title = "没有匹配的 Feature",
-                            message = "换个关键词，或在上方添加自定义 Feature。"
-                        )
                     }
                 }
             }
         }
-    }
 
-    if (showDeleteConfirm && editableCustom != null) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showDeleteConfirm = false },
-            title = { Text("删除模板") },
-            text = { Text("确定删除模板「${editableCustom.name}」？此操作不可撤销。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    repo.deleteCustomTemplate(editableCustom.id)
-                    showDeleteConfirm = false
-                    notify("模板已删除")
-                    onBack()
-                }) {
-                    Text("删除")
-                }
+        CustomFeatureDialog(
+            show = showFeatureDialog,
+            existingFeature = { feature -> catalog.any { it.spec.name == feature } },
+            onAdd = { feature, displayName ->
+                setDecision(feature, Decision.FORCE_TRUE, displayName)
+                notify(
+                    resources.getString(
+                        R.string.template_editor_added_feature,
+                        displayName.ifBlank { feature }
+                    )
+                )
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteConfirm = false }) { Text("取消") }
-            }
+            onDismissRequest = { showFeatureDialog = false }
         )
+
+        OverlayDialog(
+            show = showDeleteConfirm && editableCustom != null,
+            title = stringResource(R.string.templates_delete_title),
+            onDismissRequest = { showDeleteConfirm = false }
+        ) {
+            if (editableCustom != null) {
+                Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+                    Text(
+                        text = stringResource(
+                            R.string.template_editor_delete_message,
+                            editableCustom.displayName(context)
+                        ),
+                        style = MiuixTheme.textStyles.body2
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+                    ) {
+                        TextButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = { showDeleteConfirm = false },
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                showDeleteConfirm = false
+                                repo.deleteCustomTemplate(editableCustom.id)
+                                onBack()
+                            },
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(
+                                color = MiuixTheme.colorScheme.error,
+                                contentColor = MiuixTheme.colorScheme.onError
+                            )
+                        ) {
+                            Text(
+                                text = stringResource(R.string.action_delete),
+                                style = MiuixTheme.textStyles.button
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

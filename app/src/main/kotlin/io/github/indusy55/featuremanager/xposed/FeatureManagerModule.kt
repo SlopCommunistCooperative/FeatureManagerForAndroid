@@ -1,6 +1,7 @@
 package io.github.indusy55.featuremanager.xposed
 import android.content.Intent
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 
 import android.content.pm.FeatureInfo
@@ -24,7 +25,7 @@ import java.lang.reflect.Method
  *   FORCE_TRUE entries that are missing from the original result.
  * - Rules are pulled via ContentResolver.call(authority, "resolve", pkg) from ConfigProvider,
  *   never from Xposed remote preferences. After loading, a CONFIG_LOADED broadcast is sent back
- *   to the settings app to drive the "已生效" indicator.
+ *   to the settings app to drive the loaded indicator.
  */
 class FeatureManagerModule : XposedModule() {
 
@@ -49,7 +50,11 @@ class FeatureManagerModule : XposedModule() {
         val pkg = param.packageName
         hostPackageName = pkg
         val loader = try {
-            param.defaultClassLoader
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                param.defaultClassLoader
+            } else {
+                javaClass.classLoader
+            }
         } catch (_: Throwable) {
             javaClass.classLoader
         }

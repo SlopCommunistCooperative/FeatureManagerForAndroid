@@ -3,7 +3,7 @@ package io.github.indusy55.featuremanager.xposed
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
+import android.net.Uri
 import android.os.SystemClock
 import io.github.indusy55.featuremanager.core.ConfigContract
 import java.util.concurrent.ConcurrentHashMap
@@ -28,6 +28,7 @@ object ConfigClient {
     }
 
     private const val CACHE_TTL_MS = 1_500L
+    private val AUTHORITY_URI = Uri.parse("content://${ConfigContract.AUTHORITY}")
 
     private data class CacheEntry(val config: RuleConfig, val fetchedAt: Long)
 
@@ -62,7 +63,7 @@ object ConfigClient {
 
             val result = runCatching {
                 context.contentResolver.call(
-                    ConfigContract.AUTHORITY,
+                    AUTHORITY_URI,
                     ConfigContract.METHOD_RESOLVE,
                     packageName,
                     null

@@ -2,15 +2,17 @@ package io.github.indusy55.featuremanager.service
 
 import android.os.Handler
 import android.os.Looper
+import io.github.indusy55.featuremanager.R
+import io.github.indusy55.featuremanager.i18n.UiMessage
 import io.github.libxposed.service.HookedTarget
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.atomic.AtomicBoolean
 
 data class HookedProcessSummary(
@@ -23,14 +25,14 @@ data class HookedProcessSummary(
 
 data class FrameworkStatus(
     val isConnected: Boolean = false,
-    val frameworkName: String = "未连接",
-    val frameworkVersion: String = "-",
+    val frameworkName: String = "",
+    val frameworkVersion: String = "",
     val frameworkVersionCode: Long = 0L,
     val apiVersion: Int = 0,
     val frameworkProperties: Long = 0L,
     val scopePackages: Set<String> = emptySet(),
     val runningProcesses: List<HookedProcessSummary> = emptyList(),
-    val lastScopeMessage: String? = null
+    val lastScopeMessage: UiMessage? = null
 ) {
     fun isPackageInScope(packageName: String): Boolean {
         return scopePackages.contains(packageName)
@@ -58,8 +60,8 @@ object FrameworkService {
 
     private val _status = MutableStateFlow(FrameworkStatus())
     val status: StateFlow<FrameworkStatus> = _status.asStateFlow()
-    private val _scopeEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
-    val scopeEvents: SharedFlow<String> = _scopeEvents.asSharedFlow()
+    private val _scopeEvents = MutableSharedFlow<UiMessage>(extraBufferCapacity = 8)
+    val scopeEvents: SharedFlow<UiMessage> = _scopeEvents.asSharedFlow()
 
     fun registerOnce() {
         if (!registered.compareAndSet(false, true)) return
@@ -74,17 +76,18 @@ object FrameworkService {
                     if (xposedService === service) {
                         xposedService = null
                     }
+                    val message = UiMessage(R.string.framework_service_disconnected)
                     _status.value = FrameworkStatus(
                         isConnected = false,
-                        lastScopeMessage = "Xposed 框架服务连接已断开"
+                        lastScopeMessage = message
                     )
-                    _scopeEvents.tryEmit("Xposed 框架服务连接已断开")
+                    _scopeEvents.tryEmit(message)
                 }
             })
         }
     }
 
-    fun refreshStatus(messageOverride: String? = null) {
+    fun refreshStatus(messageOverride: UiMessage? = null) {
         val service = xposedService
         if (service == null) {
             _status.value = _status.value.copy(
@@ -96,8 +99,8 @@ object FrameworkService {
 
         runCatching {
             val api = service.apiVersion
-            val name = service.frameworkName
-            val version = service.frameworkVersion
+            val name = service.frameworkName.orEmpty()
+            val version = service.frameworkVersion.orEmpty()
             val versionCode = service.frameworkVersionCode
             val props = service.frameworkProperties
             val scope = runCatching { service.scope.toSet() }.getOrDefault(emptySet())
@@ -130,23 +133,22 @@ object FrameworkService {
             )
         }.onFailure { err ->
             _status.value = _status.value.copy(
-                lastScopeMessage = "读取框架状态失败: ${err.message ?: err.javaClass.simpleName}"
+                lastScopeMessage = UiMessage(
+                    R.string.framework_status_read_failed,
+                    listOf(err.message ?: err.javaClass.simpleName)
+                )
             )
         }
     }
 
-    fun requestScope(
-        packages: List<String>,
-        onComplete: ((approved: List<String>, error: String?) -> Unit)? = null
-    ) {
+    fun requestScope(packages: List<String>) {
         val clean = packages.filter { it.isNotBlank() }.distinct()
         if (clean.isEmpty()) return
         val service = xposedService
         if (service == null) {
-            val msg = "Xposed 框架未激活或服务未连接，请在管理器中启用本模块并勾选作用域"
-            _status.value = _status.value.copy(lastScopeMessage = msg)
-            _scopeEvents.tryEmit(msg)
-            onComplete?.invoke(emptyList(), msg)
+            val message = UiMessage(R.string.framework_unavailable_scope_hint)
+            _status.value = _status.value.copy(lastScopeMessage = message)
+            _scopeEvents.tryEmit(message)
             return
         }
 
@@ -154,51 +156,57 @@ object FrameworkService {
             service.requestScope(clean, object : XposedService.OnScopeEventListener {
                 override fun onScopeRequestApproved(approved: List<String>) {
                     mainHandler.post {
-                        val msg = if (approved.isEmpty()) {
-                            "作用域请求未获批准"
+                        val message = if (approved.isEmpty()) {
+                            UiMessage(R.string.snack_scope_not_approved)
                         } else {
-                            "已将 ${approved.size} 个应用加入模块作用域"
+                            UiMessage(R.string.framework_scope_added_count, listOf(approved.size))
                         }
-                        refreshStatus(messageOverride = msg)
-                        _scopeEvents.tryEmit(msg)
-                        onComplete?.invoke(approved, null)
+                        refreshStatus(messageOverride = message)
+                        _scopeEvents.tryEmit(message)
                     }
                 }
 
                 override fun onScopeRequestFailed(message: String) {
                     mainHandler.post {
-                        val msg = "请求作用域失败: $message"
-                        refreshStatus(messageOverride = msg)
-                        _scopeEvents.tryEmit(msg)
-                        onComplete?.invoke(emptyList(), message)
+                        val feedback = UiMessage(
+                            R.string.framework_scope_request_failed,
+                            listOf(message)
+                        )
+                        refreshStatus(messageOverride = feedback)
+                        _scopeEvents.tryEmit(feedback)
                     }
                 }
             })
         }.onFailure { e ->
-            val msg = "请求作用域异常: ${e.message ?: e.javaClass.simpleName}"
-            _status.value = _status.value.copy(lastScopeMessage = msg)
-            _scopeEvents.tryEmit(msg)
-            onComplete?.invoke(emptyList(), msg)
+            val message = UiMessage(
+                R.string.framework_scope_request_exception,
+                listOf(e.message ?: e.javaClass.simpleName)
+            )
+            _status.value = _status.value.copy(lastScopeMessage = message)
+            _scopeEvents.tryEmit(message)
         }
     }
 
-    fun removeScope(packages: List<String>, onComplete: ((String?) -> Unit)? = null) {
+    fun removeScope(packages: List<String>) {
         val clean = packages.filter { it.isNotBlank() }.distinct()
         if (clean.isEmpty()) return
-        val service = xposedService ?: run {
-            onComplete?.invoke("Xposed 服务未连接")
+        val service = xposedService
+        if (service == null) {
+            _scopeEvents.tryEmit(UiMessage(R.string.framework_service_not_connected))
             return
         }
         runCatching {
             service.removeScope(clean)
-            refreshStatus(messageOverride = "已从模块作用域移除 ${clean.size} 个应用")
-            _scopeEvents.tryEmit("已从模块作用域移除 ${clean.size} 个应用")
-            onComplete?.invoke(null)
+            val message = UiMessage(R.string.framework_scope_removed, listOf(clean.size))
+            refreshStatus(messageOverride = message)
+            _scopeEvents.tryEmit(message)
         }.onFailure { e ->
-            val msg = "移除作用域失败: ${e.message}"
-            refreshStatus(messageOverride = msg)
-            _scopeEvents.tryEmit(msg)
-            onComplete?.invoke(msg)
+            val message = UiMessage(
+                R.string.framework_remove_scope_failed,
+                listOf(e.message ?: e.javaClass.simpleName)
+            )
+            refreshStatus(messageOverride = message)
+            _scopeEvents.tryEmit(message)
         }
     }
 }

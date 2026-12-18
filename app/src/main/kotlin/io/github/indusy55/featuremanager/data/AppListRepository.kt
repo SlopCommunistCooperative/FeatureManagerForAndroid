@@ -8,6 +8,7 @@ import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.core.ConfigContract
 import io.github.indusy55.featuremanager.core.FeatureCatalog
 import io.github.indusy55.featuremanager.core.FeatureCategory
@@ -127,46 +128,14 @@ class AppListRepository private constructor(private val appContext: Context) {
         }
     }
 
-    fun resolveAppInfo(packageName: String): InstalledAppInfo {
-        _installedApps.value.firstOrNull { it.packageName == packageName }?.let { return it }
-        return runCatching {
-            val pkgInfo = pm.getPackageInfo(packageName, 0)
-            val appInfo = pkgInfo.applicationInfo
-            val label = appInfo?.loadLabel(pm)?.toString()?.ifBlank { packageName } ?: packageName
-            val isSystem = appInfo != null &&
-                (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 &&
-                (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
-            val vCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                pkgInfo.longVersionCode
-            } else {
-                @Suppress("DEPRECATION")
-                pkgInfo.versionCode.toLong()
-            }
-            InstalledAppInfo(
-                packageName = packageName,
-                label = label,
-                versionName = pkgInfo.versionName ?: "",
-                versionCode = vCode,
-                isSystemApp = isSystem,
-                uid = appInfo?.uid ?: 0
-            )
-        }.getOrElse {
-            InstalledAppInfo(
-                packageName = packageName,
-                label = packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() },
-                versionName = "未安装",
-                versionCode = 0L,
-                isSystemApp = false,
-                uid = 0
-            )
-        }
-    }
-
     /**
      * Merges curated catalog features, current device's native [PackageManager.getSystemAvailableFeatures],
-     * and any extra custom feature keys present in [extraKeys].
+     * and any extra custom feature keys present in [extraKeys] with optional display names.
      */
-    fun buildCatalogWithDeviceState(extraKeys: Set<String> = emptySet()): List<DeviceFeatureItem> {
+    fun buildCatalogWithDeviceState(
+        extraKeys: Set<String> = emptySet(),
+        customLabels: Map<String, String> = emptyMap()
+    ): List<DeviceFeatureItem> {
         val nativeMap = _deviceFeatures.value
         val result = ArrayList<DeviceFeatureItem>(FeatureCatalog.KNOWN_FEATURES.size + nativeMap.size)
         val seen = HashSet<String>()
@@ -188,9 +157,10 @@ class AppListRepository private constructor(private val appContext: Context) {
                     DeviceFeatureItem(
                         spec = FeatureSpec(
                             name = extra,
-                            label = FeatureCatalog.displayTitle(extra),
+                            labelText = customLabels[extra]?.trim()?.takeIf { it.isNotEmpty() }
+                                ?: FeatureCatalog.simplifyFeatureName(extra),
                             category = FeatureCategory.CUSTOM,
-                            description = "自定义或手动添加的 Feature 规则项"
+                            descriptionText = appContext.getString(R.string.feature_custom_description)
                         ),
                         deviceAvailableByDefault = nativeMap.containsKey(extra),
                         deviceVersion = nativeMap[extra] ?: 0
@@ -205,9 +175,12 @@ class AppListRepository private constructor(private val appContext: Context) {
                     DeviceFeatureItem(
                         spec = FeatureSpec(
                             name = name,
-                            label = FeatureCatalog.displayTitle(name),
-                            category = FeatureCategory.CUSTOM,
-                            description = "当前设备系统原生支持的 Feature (version=$ver)"
+                            labelText = FeatureCatalog.simplifyFeatureName(name),
+                            category = FeatureCategory.DEVICE,
+                            descriptionText = appContext.getString(
+                                R.string.feature_device_native_description,
+                                ver
+                            )
                         ),
                         deviceAvailableByDefault = true,
                         deviceVersion = ver

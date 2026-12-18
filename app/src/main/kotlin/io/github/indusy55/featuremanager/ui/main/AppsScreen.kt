@@ -1,6 +1,6 @@
 package io.github.indusy55.featuremanager.ui.main
-import androidx.compose.foundation.layout.WindowInsets
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,58 +10,63 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import io.github.indusy55.featuremanager.i18n.Text
-import io.github.indusy55.featuremanager.i18n.i18n
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.data.AppListRepository
 import io.github.indusy55.featuremanager.data.FeatureRepository
 import io.github.indusy55.featuremanager.service.FrameworkService
+import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
+import io.github.indusy55.featuremanager.ui.PinnedFilterHeader
 import io.github.indusy55.featuremanager.ui.components.AppIcon
 import io.github.indusy55.featuremanager.ui.components.AppScopeStatusChip
 import io.github.indusy55.featuremanager.ui.components.EmptyState
 import io.github.indusy55.featuremanager.ui.components.SearchField
+import io.github.indusy55.featuremanager.ui.theme.AppLayout
+import io.github.indusy55.featuremanager.ui.theme.AppSpacing
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.TabRow
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Add
+import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class AppFilter(val label: String) {
-    ALL("全部"),
-    SYSTEM("系统应用"),
-    THIRD_PARTY("用户应用"),
-    CONFIGURED("已配置")
-}
+private enum class AppFilter { ALL, THIRD_PARTY, SYSTEM, CONFIGURED }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppsScreen(
     onOpenAppRules: (String) -> Unit,
@@ -77,19 +82,24 @@ fun AppsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) { appRepo.ensureLoaded() }
     LaunchedEffect(Unit) {
         FrameworkService.scopeEvents.collect { message ->
-            snackbarHostState.showSnackbar(message.i18n())
+            snackbarHostState.showSnackbar(message.resolve(context))
         }
     }
 
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf(AppFilter.ALL) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var filterIndex by rememberSaveable {
+        mutableIntStateOf(if (state.settings.showSystemAppsByDefault) 0 else 1)
+    }
 
     val configuredPackages = remember(state.appConfigs) {
-        state.appConfigs.filterValues { it.hasActiveRules }.keys
+        state.appConfigs.asSequence()
+            .filter { it.value.hasActiveRules }
+            .map { it.key }
+            .toSet()
     }
+    val filter = AppFilter.entries[filterIndex.coerceIn(AppFilter.entries.indices)]
     val visibleApps = remember(installedApps, configuredPackages, query, filter) {
         val keyword = query.trim()
         installedApps.asSequence()
@@ -105,158 +115,210 @@ fun AppsScreen(
                 }
                 matchesQuery && matchesFilter
             }
-            .sortedBy { it.label }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
             .toList()
     }
 
+    val disconnectedMessage = stringResource(R.string.snack_scope_framework_disconnected)
+
     fun requestScope(packageName: String) {
         if (!framework.isConnected) {
-            scope.launch { snackbarHostState.showSnackbar("Xposed 框架未连接，无法申请作用域".i18n()) }
+            scope.launch { snackbarHostState.showSnackbar(disconnectedMessage) }
             return
         }
-        FrameworkService.requestScope(listOf(packageName)) { approved, error ->
-            val message = error ?: if (approved.isNotEmpty()) {
-                "已将 $packageName 加入模块作用域"
-            } else {
-                "作用域请求未获批准"
-            }
-            scope.launch { snackbarHostState.showSnackbar(message.i18n()) }
-        }
+        FrameworkService.requestScope(listOf(packageName))
     }
 
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize()) {
-            TopAppBar(
-                windowInsets = WindowInsets(0.dp),
-                title = {
-                    Text(
-                        text = "应用列表",
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
+    val filterTabs = listOf(
+        stringResource(R.string.apps_filter_all),
+        stringResource(R.string.apps_filter_user),
+        stringResource(R.string.apps_filter_system),
+        stringResource(R.string.apps_filter_configured)
+    )
+    val emptyMessage = if (query.isBlank()) {
+        stringResource(R.string.apps_empty_default)
+    } else {
+        stringResource(R.string.apps_empty_query, query)
+    }
+
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            AdaptiveTopAppBar(
+                title = stringResource(R.string.apps_title),
                 actions = {
                     IconButton(onClick = {
+                        FrameworkService.refreshStatus()
                         scope.launch { appRepo.refreshInstalledApps() }
                     }) {
-                        Icon(Icons.Filled.Refresh, contentDescription = "刷新应用列表")
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = stringResource(R.string.apps_refresh),
+                            modifier = Modifier.size(22.dp)
+                        )
                     }
                 }
             )
-
-            Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .imePadding()
+        ) {
+            PinnedFilterHeader(maxWidth = AppLayout.listMaxWidth) {
                 SearchField(
                     query = query,
                     onQueryChange = { query = it },
-                    placeholder = "搜索应用名称或包名"
+                    placeholder = stringResource(R.string.apps_search_placeholder)
                 )
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppFilter.entries.forEach { option ->
-                        FilterChip(
-                            selected = filter == option,
-                            onClick = { filter = option },
-                            label = { Text(option.label) }
+                TabRow(
+                    tabs = filterTabs,
+                    selectedTabIndex = filterIndex.coerceIn(AppFilter.entries.indices),
+                    onTabSelected = { filterIndex = it }
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                LazyColumn(
+                    state = rememberLazyListState(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .widthIn(max = AppLayout.listMaxWidth)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(
+                        start = AppSpacing.md,
+                        end = AppSpacing.md,
+                        bottom = AppSpacing.xl
+                    ),
+                    verticalArrangement = Arrangement.Top
+                ) {
+                if (isLoading) {
+                    item(key = "loading", contentType = "loading") {
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = AppSpacing.sm)
                         )
                     }
                 }
-            }
 
-            if (isLoading) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
                 if (visibleApps.isEmpty() && !isLoading) {
-                    item {
+                    item(key = "empty", contentType = "empty") {
                         EmptyState(
-                            icon = Icons.Filled.Apps,
-                            title = "没有匹配的应用",
-                            message = if (query.isBlank()) {
-                                "调整筛选条件，或点击右上角刷新应用列表。"
-                            } else {
-                                "没有名称或包名匹配“$query”的应用。"
-                            }
+                            icon = MiuixIcons.GridView,
+                            title = stringResource(R.string.apps_empty_title),
+                            message = emptyMessage,
+                            modifier = Modifier.padding(vertical = AppSpacing.xxl)
                         )
                     }
                 } else {
-                    items(visibleApps, key = { it.packageName }) { app ->
+                    itemsIndexed(
+                        items = visibleApps,
+                        key = { _, app -> app.packageName },
+                        contentType = { _, _ -> "app" }
+                    ) { index, app ->
                         val inScope = framework.isPackageInScope(app.packageName)
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                            )
+                        val hooked = framework.isProcessHooked(app.packageName)
+                        val config = state.appConfigs[app.packageName]
+                        val loaded = state.loadedStates[app.packageName]
+                        val isFirst = index == 0
+                        val isLast = index == visibleApps.lastIndex
+                        val rowShape = RoundedCornerShape(
+                            topStart = if (isFirst) AppLayout.cardRadius else 0.dp,
+                            topEnd = if (isFirst) AppLayout.cardRadius else 0.dp,
+                            bottomStart = if (isLast) AppLayout.cardRadius else 0.dp,
+                            bottomEnd = if (isLast) AppLayout.cardRadius else 0.dp
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(rowShape)
+                                .background(MiuixTheme.colorScheme.surfaceContainer)
                         ) {
                             Row(
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenAppRules(app.packageName) }
+                                    .padding(horizontal = AppSpacing.lg, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clickable { onOpenAppRules(app.packageName) },
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    AppIcon(packageName = app.packageName, size = 40.dp)
-                                    Spacer(Modifier.width(12.dp))
-                                    Column(Modifier.weight(1f)) {
-                                        Text(
-                                            text = app.label.takeIf { it.isNotBlank() } ?: app.packageName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = app.packageName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        val version = app.versionName.takeIf { it.isNotBlank() }
-                                            ?: "code ${app.versionCode}"
-                                        Text(
-                                            text = "版本 $version" + if (app.isSystemApp) " · 系统应用" else "",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                AppIcon(packageName = app.packageName, size = 40.dp)
+                                Spacer(Modifier.width(AppSpacing.md))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = app.label.takeIf { it.isNotBlank() } ?: app.packageName,
+                                        style = MiuixTheme.textStyles.body1.copy(
+                                            fontWeight = FontWeight.Medium
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = app.packageName,
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(Modifier.width(AppSpacing.sm))
+                                when {
+                                    config != null && config.hasActiveRules -> {
+                                        AppScopeStatusChip(
+                                            packageName = app.packageName,
+                                            frameworkStatus = framework,
+                                            loadedState = loaded,
+                                            configRevision = state.revision,
+                                            expectedFingerprint = config.fingerprint,
+                                            rulesEnabled = config.enabled
                                         )
                                     }
-                                }
-                                Spacer(Modifier.width(8.dp))
-                                Column(horizontalAlignment = Alignment.End) {
-                                    AppScopeStatusChip(
-                                        packageName = app.packageName,
-                                        frameworkStatus = framework,
-                                        loadedState = state.loadedStates[app.packageName],
-                                        configRevision = state.revision,
-                                        expectedFingerprint = state.appConfigs[app.packageName]?.fingerprint,
+
+                                    hooked -> Text(
+                                        text = stringResource(R.string.scope_running_short),
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                                     )
-                                    Spacer(Modifier.height(4.dp))
-                                    if (!inScope) {
-                                        OutlinedButton(
+
+                                    inScope -> Text(
+                                        text = stringResource(R.string.scope_status_in_scope),
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                    )
+
+                                    framework.isConnected -> {
+                                        IconButton(
                                             onClick = { requestScope(app.packageName) },
-                                            enabled = framework.isConnected,
-                                            modifier = Modifier.height(32.dp)
+                                            modifier = Modifier.size(40.dp)
                                         ) {
-                                            Text("申请作用域", style = MaterialTheme.typography.labelSmall)
+                                            Icon(
+                                                imageVector = MiuixIcons.Add,
+                                                contentDescription = stringResource(
+                                                    R.string.action_request_scope
+                                                ),
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                            )
                                         }
                                     }
                                 }
+                            }
+                            if (!isLast) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 68.dp),
+                                    color = MiuixTheme.colorScheme.dividerLine
+                                )
                             }
                         }
                     }
                 }
             }
         }
-        SnackbarHost(
-            hostState = snackbarHostState,
-            modifier = Modifier.align(Alignment.BottomCenter)
-        )
     }
+}
 }

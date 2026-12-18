@@ -2,6 +2,7 @@ package io.github.indusy55.featuremanager.data
 
 import android.content.Context
 import android.content.Intent
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.core.ConfigContract
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,16 +57,31 @@ class FeatureRepository private constructor(private val appContext: Context) {
         )
     }
 
-    fun setDecision(packageName: String, featureName: String, decision: Decision) {
+    fun setDecision(
+        packageName: String,
+        featureName: String,
+        decision: Decision,
+        label: String? = null
+    ) {
         val cleanFeature = featureName.trim()
         if (cleanFeature.isEmpty()) return
         mutate(bumpRevision = true, notifyChange = true) { state ->
             val existing = state.appConfigs[packageName] ?: AppFeatureConfig(packageName = packageName)
             val nextRules = existing.rules.toMutableMap()
+            val nextLabels = existing.featureLabels.toMutableMap()
             if (decision == Decision.DEFAULT) {
                 nextRules.remove(cleanFeature)
+                nextLabels.remove(cleanFeature)
             } else {
                 nextRules[cleanFeature] = decision
+                if (label != null) {
+                    val cleanLabel = label.trim()
+                    if (cleanLabel.isEmpty()) {
+                        nextLabels.remove(cleanFeature)
+                    } else {
+                        nextLabels[cleanFeature] = cleanLabel
+                    }
+                }
             }
             val nextConfigs = state.appConfigs.toMutableMap()
             if (nextRules.isEmpty()) {
@@ -73,6 +89,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
             } else {
                 nextConfigs[packageName] = existing.copy(
                     rules = nextRules,
+                    featureLabels = cleanFeatureLabels(nextLabels, nextRules.keys),
                     updatedAt = System.currentTimeMillis()
                 )
             }
@@ -83,19 +100,26 @@ class FeatureRepository private constructor(private val appContext: Context) {
     fun setAppRules(
         packageName: String,
         rules: Map<String, Decision>,
-        appliedTemplates: List<String>? = null
+        appliedTemplates: List<String>? = null,
+        featureLabels: Map<String, String>? = null
     ) {
         mutate(bumpRevision = true, notifyChange = true) { state ->
             val existing = state.appConfigs[packageName] ?: AppFeatureConfig(packageName = packageName)
             val cleaned = rules
                 .mapKeys { it.key.trim() }
                 .filter { it.key.isNotEmpty() && it.value != Decision.DEFAULT }
+            val cleanedLabels = if (featureLabels != null) {
+                cleanFeatureLabels(featureLabels, cleaned.keys)
+            } else {
+                cleanFeatureLabels(existing.featureLabels, cleaned.keys)
+            }
             val nextConfigs = state.appConfigs.toMutableMap()
             if (cleaned.isEmpty()) {
                 nextConfigs.remove(packageName)
             } else {
                 nextConfigs[packageName] = existing.copy(
                     rules = cleaned,
+                    featureLabels = cleanedLabels,
                     appliedTemplates = appliedTemplates ?: existing.appliedTemplates,
                     updatedAt = System.currentTimeMillis()
                 )
@@ -147,25 +171,39 @@ class FeatureRepository private constructor(private val appContext: Context) {
                 } else {
                     existing.rules.toMutableMap()
                 }
+                val mergedLabels = if (replaceExisting) {
+                    mutableMapOf()
+                } else {
+                    existing.featureLabels.toMutableMap()
+                }
                 for ((feat, decision) in template.rules) {
                     val key = feat.trim()
                     if (key.isEmpty()) continue
                     if (decision == Decision.DEFAULT) {
                         mergedRules.remove(key)
+                        mergedLabels.remove(key)
                     } else {
                         mergedRules[key] = decision
+                        val templateLabel = template.featureLabels[key]?.trim()
+                        when {
+                            !templateLabel.isNullOrEmpty() -> mergedLabels[key] = templateLabel
+                            replaceExisting -> mergedLabels.remove(key)
+                        }
                     }
                 }
+                val cleanedLabels = cleanFeatureLabels(mergedLabels, mergedRules.keys)
+                val templateName = template.displayName(appContext)
                 val nextTemplates = if (replaceExisting) {
-                    listOf(template.name)
+                    listOf(templateName)
                 } else {
-                    (existing.appliedTemplates + template.name).distinct().takeLast(4)
+                    (existing.appliedTemplates + templateName).distinct().takeLast(4)
                 }
                 if (mergedRules.isEmpty()) {
                     nextConfigs.remove(pkg)
                 } else {
                     nextConfigs[pkg] = existing.copy(
                         rules = mergedRules,
+                        featureLabels = cleanedLabels,
                         appliedTemplates = nextTemplates,
                         updatedAt = now
                     )
@@ -180,12 +218,19 @@ class FeatureRepository private constructor(private val appContext: Context) {
             .mapKeys { it.key.trim() }
             .filter { it.key.isNotEmpty() && it.value != Decision.DEFAULT }
         val normalized = template.copy(
-            name = template.name.trim().ifEmpty { "未命名模板" },
-            subtitle = template.subtitle.trim().ifEmpty { "自定义规则集" },
+            name = template.name.trim().ifEmpty { appContext.getString(R.string.template_untitled) },
+            subtitle = template.subtitle.trim().ifEmpty {
+                appContext.getString(R.string.template_default_subtitle)
+            },
             rules = cleanedRules,
-            builtIn = false
+            featureLabels = cleanFeatureLabels(template.featureLabels, cleanedRules.keys),
+            builtIn = false,
+            nameRes = 0,
+            subtitleRes = 0,
+            descriptionRes = 0,
+            badgeRes = 0
         )
-        mutate(bumpRevision = true, notifyChange = false) { state ->
+        mutate(bumpRevision = false, notifyChange = false) { state ->
             val list = state.customTemplates.toMutableList()
             val index = list.indexOfFirst { it.id == normalized.id }
             if (index >= 0) {
@@ -198,7 +243,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
     }
 
     fun deleteCustomTemplate(templateId: String) {
-        mutate(bumpRevision = true, notifyChange = false) { state ->
+        mutate(bumpRevision = false, notifyChange = false) { state ->
             state.copy(
                 customTemplates = state.customTemplates.filterNot { it.id == templateId }
             )
@@ -208,12 +253,13 @@ class FeatureRepository private constructor(private val appContext: Context) {
     fun duplicateAsCustomTemplate(source: FeatureTemplate): FeatureTemplate {
         val copy = FeatureTemplate(
             id = "custom_${System.currentTimeMillis()}",
-            name = "${source.name} (副本)",
-            subtitle = source.subtitle,
-            description = source.description,
+            name = appContext.getString(R.string.template_copy_name, source.displayName(appContext)),
+            subtitle = source.displaySubtitle(appContext),
+            description = source.displayDescription(appContext),
             rules = LinkedHashMap(source.rules),
             builtIn = false,
-            badge = "自定义"
+            badge = appContext.getString(R.string.badge_custom),
+            featureLabels = source.featureLabels
         )
         saveCustomTemplate(copy)
         return copy
@@ -258,6 +304,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
     ) {
         val updated = synchronized(lock) {
             val candidate = block(currentState)
+            if (candidate == currentState) return
             val withRev = if (bumpRevision) {
                 candidate.copy(revision = currentState.revision + 1)
             } else {
@@ -287,7 +334,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
 
     private fun saveToDiskLocked(state: PersistedAppState) {
         val serialized = serializeState(state).toString()
-        prefs.edit().putString(KEY_STATE_JSON, serialized).commit()
+        prefs.edit().putString(KEY_STATE_JSON, serialized).apply()
     }
 
     private fun serializeState(state: PersistedAppState): JSONObject {
@@ -305,6 +352,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
                 }
             }
             cfgObj.put("rules", rulesObj)
+            cfgObj.put("featureLabels", JSONObject(cfg.featureLabels))
             cfgObj.put("appliedTemplates", JSONArray(cfg.appliedTemplates))
             cfgObj.put("enabled", cfg.enabled)
             appsObj.put(pkg, cfgObj)
@@ -326,6 +374,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
                 }
             }
             tplObj.put("rules", rulesObj)
+            tplObj.put("featureLabels", JSONObject(tpl.featureLabels))
             templatesArr.put(tplObj)
         }
         root.put("customTemplates", templatesArr)
@@ -334,7 +383,6 @@ class FeatureRepository private constructor(private val appContext: Context) {
             put("themeMode", state.settings.themeMode.name)
             put("dynamicColor", state.settings.dynamicColor)
             put("pureBlackDark", state.settings.pureBlackDark)
-            put("accentStyle", state.settings.accentStyle.name)
             put("homeGridColumns", state.settings.homeGridColumns)
             put("compactCards", state.settings.compactCards)
             put("showSystemAppsByDefault", state.settings.showSystemAppsByDefault)
@@ -393,9 +441,14 @@ class FeatureRepository private constructor(private val appContext: Context) {
                     }
                 }
                 if (rules.isNotEmpty()) {
+                    val featureLabels = cleanFeatureLabels(
+                        readFeatureLabels(cfgObj.optJSONObject("featureLabels")),
+                        rules.keys
+                    )
                     appConfigs[pkg] = AppFeatureConfig(
                         packageName = pkg,
                         rules = rules,
+                        featureLabels = featureLabels,
                         appliedTemplates = appliedTemplates,
                         enabled = cfgObj.optBoolean("enabled", true),
                         updatedAt = cfgObj.optLong("updatedAt", 0L)
@@ -410,10 +463,15 @@ class FeatureRepository private constructor(private val appContext: Context) {
             for (i in 0 until templatesArr.length()) {
                 val tplObj = templatesArr.optJSONObject(i) ?: continue
                 val id = tplObj.optString("id").ifBlank { "custom_$i" }
-                val name = tplObj.optString("name").ifBlank { "自定义模板" }
-                val subtitle = tplObj.optString("subtitle", "自定义规则集")
+                val name = tplObj.optString("name").ifBlank {
+                    appContext.getString(R.string.template_untitled)
+                }
+                val subtitle = tplObj.optString(
+                    "subtitle",
+                    appContext.getString(R.string.template_default_subtitle)
+                )
                 val description = tplObj.optString("description", "")
-                val badge = tplObj.optString("badge", "自定义")
+                val badge = tplObj.optString("badge", appContext.getString(R.string.badge_custom))
                 val rulesObj = tplObj.optJSONObject("rules")
                 val rules = LinkedHashMap<String, Decision>()
                 if (rulesObj != null) {
@@ -435,7 +493,11 @@ class FeatureRepository private constructor(private val appContext: Context) {
                         description = description,
                         rules = rules,
                         builtIn = false,
-                        badge = badge
+                        badge = badge,
+                        featureLabels = cleanFeatureLabels(
+                            readFeatureLabels(tplObj.optJSONObject("featureLabels")),
+                            rules.keys
+                        )
                     )
                 )
             }
@@ -449,9 +511,6 @@ class FeatureRepository private constructor(private val appContext: Context) {
                 }.getOrDefault(ThemeMode.SYSTEM),
                 dynamicColor = settingsObj.optBoolean("dynamicColor", true),
                 pureBlackDark = settingsObj.optBoolean("pureBlackDark", false),
-                accentStyle = runCatching {
-                    AccentStyle.valueOf(settingsObj.optString("accentStyle", AccentStyle.INDIGO.name))
-                }.getOrDefault(AccentStyle.INDIGO),
                 homeGridColumns = settingsObj.optInt("homeGridColumns", 4).coerceIn(1, 4),
                 compactCards = settingsObj.optBoolean("compactCards", false),
                 showSystemAppsByDefault = settingsObj.optBoolean("showSystemAppsByDefault", false),
@@ -487,6 +546,20 @@ class FeatureRepository private constructor(private val appContext: Context) {
             settings = settings,
             loadedStates = loadedStates
         )
+    }
+
+    private fun readFeatureLabels(obj: JSONObject?): Map<String, String> {
+        if (obj == null) return emptyMap()
+        val labels = LinkedHashMap<String, String>()
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val label = obj.optString(key).trim()
+            if (key.isNotBlank() && label.isNotEmpty()) {
+                labels[key] = label
+            }
+        }
+        return labels
     }
 
     companion object {

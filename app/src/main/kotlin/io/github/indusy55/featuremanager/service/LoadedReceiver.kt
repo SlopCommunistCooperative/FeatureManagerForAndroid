@@ -10,7 +10,7 @@ import io.github.indusy55.featuremanager.data.LoadedProcessState
 /**
  * Receives `io.github.indusy55.featuremanager.CONFIG_LOADED` broadcasts from hooked target
  * processes when they pull and apply feature rules from [ConfigProvider], updating the UI's
- * "已生效" status indicator.
+ * loaded status indicator.
  */
 class LoadedReceiver : BroadcastReceiver() {
 

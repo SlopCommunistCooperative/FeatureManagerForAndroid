@@ -3,8 +3,13 @@ package io.github.indusy55.featuremanager
 import android.content.pm.PackageManager
 import io.github.indusy55.featuremanager.core.ConfigContract
 import io.github.indusy55.featuremanager.core.FeatureCatalog
+import io.github.indusy55.featuremanager.data.AppFeatureConfig
 import io.github.indusy55.featuremanager.data.BuiltinTemplates
 import io.github.indusy55.featuremanager.data.Decision
+import io.github.indusy55.featuremanager.data.LOADED_FRESH_MS
+import io.github.indusy55.featuremanager.data.LoadedProcessState
+import io.github.indusy55.featuremanager.data.cleanFeatureLabels
+import io.github.indusy55.featuremanager.data.isFreshlyLoaded
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -45,6 +50,89 @@ class CoreLogicTest {
                 template.rules.values.all { it != Decision.DEFAULT }
             )
         }
+    }
+
+    @Test
+    fun featureLabelsDropRemovedFeaturesAndBlankValues() {
+        val labels = cleanFeatureLabels(
+            mapOf(
+                "com.example.mode" to "  Desktop mode  ",
+                "com.example.removed" to "Removed",
+                "com.example.blank" to "   "
+            ),
+            listOf("com.example.mode", "com.example.blank")
+        )
+
+        assertEquals(mapOf("com.example.mode" to "Desktop mode"), labels)
+    }
+
+    @Test
+    fun loadedStateUsesFingerprintBeforeRevisionAndExpires() {
+        val config = AppFeatureConfig(
+            packageName = "com.example.app",
+            rules = mapOf("android.hardware.type.pc" to Decision.FORCE_TRUE)
+        )
+        val loaded = LoadedProcessState(
+            packageName = config.packageName,
+            configVersion = 4,
+            timestamp = 1_000L,
+            rulesFingerprint = config.fingerprint
+        )
+        val now = 2_000L
+
+        assertTrue(loaded.isFreshlyLoaded(99, config.fingerprint, now))
+        assertFalse(loaded.isFreshlyLoaded(4, "other|fingerprint", now))
+        assertTrue(loaded.isFreshlyLoaded(4, null, now))
+        assertFalse(loaded.isFreshlyLoaded(5, null, now))
+        assertTrue(
+            LoadedProcessState(
+                packageName = config.packageName,
+                configVersion = 4,
+                timestamp = 1_000L
+            ).isFreshlyLoaded(4, null, now)
+        )
+        assertFalse(
+            loaded.isFreshlyLoaded(4, config.fingerprint, 1_000L + LOADED_FRESH_MS)
+        )
+        assertTrue(config.isFreshlyLoaded(loaded, 99, now))
+        assertFalse(config.copy(enabled = false).isFreshlyLoaded(loaded, 99, now))
+    }
+
+    @Test
+    fun topLevelBackStackReplacesOpenDetailAndRestoresStacks() {
+        val nav = TopLevelBackStack<Any>("home")
+        nav.openDetail("detail1")
+        assertEquals(listOf("home", "detail1"), nav.backStack.toList())
+
+        nav.openDetail("detail2")
+        assertEquals(listOf("home", "detail2"), nav.backStack.toList())
+
+        nav.addTopLevel("apps")
+        nav.openDetail("detail3")
+        assertEquals("apps", nav.topLevelKey)
+        assertEquals(listOf("home", "detail2", "apps", "detail3"), nav.backStack.toList())
+
+        assertTrue(nav.removeLast())
+        assertEquals(listOf("home", "detail2", "apps"), nav.backStack.toList())
+        assertEquals("apps", nav.topLevelKey)
+
+        assertTrue(nav.removeLast())
+        assertEquals("home", nav.topLevelKey)
+        assertEquals(listOf("home", "detail2"), nav.backStack.toList())
+
+        val restored = TopLevelBackStack.restore(
+            "apps",
+            listOf(listOf("home", "detail2"), listOf("apps"))
+        )
+        assertEquals("apps", restored.topLevelKey)
+        assertEquals(listOf("home", "detail2", "apps"), restored.backStack.toList())
+
+        val fallback = TopLevelBackStack.restore(
+            "missing",
+            listOf(listOf("home"), listOf("apps"))
+        )
+        assertEquals("apps", fallback.topLevelKey)
+        assertEquals(listOf("home", "apps"), fallback.backStack.toList())
     }
 
     @Test

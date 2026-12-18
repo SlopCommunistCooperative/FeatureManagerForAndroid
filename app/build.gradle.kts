@@ -2,7 +2,6 @@ import java.util.Properties
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
-  alias(libs.plugins.kotlin.serialization)
 }
 
 val localProperties = Properties().apply {
@@ -87,13 +86,14 @@ dependencies {
 
   // Arch Components
   implementation(libs.androidx.lifecycle.runtime.compose)
-  implementation(libs.androidx.lifecycle.viewmodel.compose)
 
-  // Compose
+  // Compose + Miuix
   implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.foundation)
   implementation(libs.androidx.compose.ui.tooling.preview)
-  implementation(libs.androidx.compose.material3)
-  implementation(libs.androidx.compose.material.icons.extended)
+  implementation(libs.miuix.ui)
+  implementation(libs.miuix.preference)
+  implementation(libs.miuix.icons)
   // Tooling
   debugImplementation(libs.androidx.compose.ui.tooling)
   // Instrumented tests
@@ -111,9 +111,8 @@ dependencies {
   androidTestImplementation(libs.androidx.test.espresso.core)
 
   // Navigation
-  implementation(libs.androidx.navigation3.ui)
   implementation(libs.androidx.navigation3.runtime)
-  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+  implementation(libs.miuix.navigation3.ui)
 
   // Xposed module API (compile only) and framework service client
   compileOnly(libs.libxposed.api)

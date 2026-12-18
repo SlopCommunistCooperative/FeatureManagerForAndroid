@@ -1,295 +1,351 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
-
 package io.github.indusy55.featuremanager.ui.main
-import androidx.compose.foundation.layout.WindowInsets
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import io.github.indusy55.featuremanager.i18n.Text
-import io.github.indusy55.featuremanager.i18n.i18n
-import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import io.github.indusy55.featuremanager.data.AccentStyle
+import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.data.FeatureRepository
 import io.github.indusy55.featuremanager.data.ThemeMode
 import io.github.indusy55.featuremanager.service.FrameworkService
+import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
 import io.github.indusy55.featuremanager.ui.components.BadgeTone
-import io.github.indusy55.featuremanager.ui.components.SectionHeader
 import io.github.indusy55.featuremanager.ui.components.StatusBadge
+import io.github.indusy55.featuremanager.ui.theme.AppLayout
+import io.github.indusy55.featuremanager.ui.theme.AppSpacing
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.SnackbarHost
+import top.yukonga.miuix.kmp.basic.SnackbarHostState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.extended.Refresh
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val repo = remember(context) { FeatureRepository.get(context) }
     val state by repo.stateFlow.collectAsStateWithLifecycle()
     val framework by FrameworkService.status.collectAsStateWithLifecycle()
     val settings = state.settings
     val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val layoutDirection = LocalLayoutDirection.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
+
+    fun notify(message: String) {
+        scope.launch { snackbarHostState.showSnackbar(message) }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val raw = runCatching {
+                context.contentResolver.openInputStream(uri)?.use {
+                    it.bufferedReader(Charsets.UTF_8).readText()
+                }
+            }.getOrNull()
+            if (raw.isNullOrBlank()) {
+                notify(resources.getString(R.string.templates_import_unreadable))
+                return@launch
+            }
+            repo.importFromJsonString(raw)
+                .onSuccess { count ->
+                    notify(resources.getString(R.string.templates_import_success, count))
+                }
+                .onFailure { error ->
+                    notify(
+                        resources.getString(
+                            R.string.templates_import_failed,
+                            error.message ?: resources.getString(R.string.templates_import_invalid)
+                        )
+                    )
+                }
+        }
+    }
+
+    fun exportConfig() {
+        val json = repo.exportToJsonString()
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        if (clipboard == null) {
+            notify(resources.getString(R.string.templates_export_clipboard_unavailable))
+            return
+        }
+        clipboard.setPrimaryClip(
+            ClipData.newPlainText(resources.getString(R.string.app_name), json)
+        )
+        notify(resources.getString(R.string.templates_exported, json.length))
+    }
+
+    val themeItems = ThemeMode.entries.map { stringResource(it.labelRes) }
+    val columnItems = (1..4).map { stringResource(R.string.settings_grid_columns_value, it) }
+    val frameworkLabel = listOf(framework.frameworkName, framework.frameworkVersion)
+        .filter { it.isNotBlank() }
+        .joinToString(" ")
+        .ifBlank { stringResource(R.string.settings_framework_unknown) }
 
     Scaffold(
         modifier = modifier,
         topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0.dp),
-                title = {
-                    Text(text = "设置", style = MaterialTheme.typography.titleLarge)
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier
-                .padding(padding)
-                .fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        SectionHeader(title = "外观与交互", subtitle = "修改后立即保存")
-
-                        ChipChoiceRow(
-                            label = "主题模式",
-                            entries = ThemeMode.entries,
-                            selected = settings.themeMode,
-                            labelOf = { it.label }
-                        ) { mode ->
-                            repo.updateSettings { it.copy(themeMode = mode) }
-                        }
-
-                        SettingSwitch(
-                            title = "动态取色",
-                            description = if (dynamicColorAvailable) {
-                                "使用系统壁纸配色（Android 12 及以上）"
-                            } else {
-                                "当前系统版本不支持动态取色"
-                            },
-                            checked = settings.dynamicColor,
-                            enabled = dynamicColorAvailable,
-                            onCheckedChange = { enabled ->
-                                repo.updateSettings { it.copy(dynamicColor = enabled) }
-                            }
-                        )
-
-                        SettingSwitch(
-                            title = "纯黑深色背景",
-                            description = "深色模式下使用纯黑背景，适合 OLED 屏幕",
-                            checked = settings.pureBlackDark,
-                            onCheckedChange = { enabled ->
-                                repo.updateSettings { it.copy(pureBlackDark = enabled) }
-                            }
-                        )
-
-                        ChipChoiceRow(
-                            label = "强调色",
-                            entries = AccentStyle.entries,
-                            selected = settings.accentStyle,
-                            labelOf = { it.label }
-                        ) { style ->
-                            repo.updateSettings { it.copy(accentStyle = style) }
-                        }
-
-                        ChipChoiceRow(
-                            label = "首页网格列数",
-                            entries = listOf(1, 2, 3, 4),
-                            selected = settings.homeGridColumns.coerceIn(1, 4),
-                            labelOf = { "$it 列" }
-                        ) { columns ->
-                            repo.updateSettings { it.copy(homeGridColumns = columns) }
-                        }
-
-                        SettingSwitch(
-                            title = "紧凑卡片",
-                            description = "在列表和规则页使用更紧凑的布局",
-                            checked = settings.compactCards,
-                            onCheckedChange = { enabled ->
-                                repo.updateSettings { it.copy(compactCards = enabled) }
-                            }
-                        )
-
-                        SettingSwitch(
-                            title = "默认显示系统应用",
-                            description = "应用列表中默认包含系统应用",
-                            checked = settings.showSystemAppsByDefault,
-                            onCheckedChange = { enabled ->
-                                repo.updateSettings { it.copy(showSystemAppsByDefault = enabled) }
-                            }
-                        )
-
-                        SettingSwitch(
-                            title = "保存规则后自动申请作用域",
-                            description = "应用模板或规则后，自动为目标应用申请模块作用域",
-                            checked = settings.autoRequestScopeOnSave,
-                            onCheckedChange = { enabled ->
-                                repo.updateSettings { it.copy(autoRequestScopeOnSave = enabled) }
-                            }
+            AdaptiveTopAppBar(
+                title = stringResource(R.string.settings_title),
+                actions = {
+                    IconButton(onClick = { FrameworkService.refreshStatus() }) {
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = stringResource(R.string.settings_refresh_status),
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            )
+        },
+        snackbarHost = { SnackbarHost(state = snackbarHostState) }
+    ) { padding ->
+        val contentPadding = PaddingValues(
+            start = padding.calculateStartPadding(layoutDirection) + AppSpacing.md,
+            end = padding.calculateEndPadding(layoutDirection) + AppSpacing.md,
+            top = padding.calculateTopPadding() + AppSpacing.sm,
+            bottom = padding.calculateBottomPadding() + AppSpacing.xxl
+        )
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .widthIn(max = AppLayout.listMaxWidth)
+                    .fillMaxWidth(),
+                state = rememberLazyListState(),
+                contentPadding = contentPadding,
+                verticalArrangement = Arrangement.Top
+            ) {
+                item(key = "appearance_title", contentType = "title") {
+                    SettingsSectionTitle(
+                        text = stringResource(R.string.settings_section_appearance),
+                        first = true
                     )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        SectionHeader(
-                            title = "模块状态",
-                            subtitle = "Xposed 框架连接与作用域",
-                            trailing = {
-                                IconButton(onClick = { FrameworkService.refreshStatus() }) {
-                                    Icon(Icons.Filled.Refresh, contentDescription = "刷新状态")
+                }
+                item(key = "appearance", contentType = "card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        OverlayDropdownPreference(
+                            items = themeItems,
+                            selectedIndex = settings.themeMode.ordinal,
+                            title = stringResource(R.string.settings_theme),
+                            onSelectedIndexChange = { index ->
+                                repo.updateSettings {
+                                    it.copy(themeMode = ThemeMode.entries[index])
                                 }
                             }
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            StatusBadge(
-                                text = if (framework.isConnected) "已连接" else "未激活",
-                                tone = if (framework.isConnected) BadgeTone.SUCCESS else BadgeTone.ERROR
-                            )
-                            Spacer(Modifier.size(8.dp))
-                            Text(
-                                text = listOf(framework.frameworkName, framework.frameworkVersion)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" ")
-                                    .ifBlank { "未知框架" },
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        if (framework.isConnected) {
-                            Text(
-                                text = "API 版本：${framework.apiVersion}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            Text(
-                                text = "作用域应用：${framework.scopePackages.size} 个",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                            if (framework.scopePackages.isNotEmpty()) {
-                                Text(
-                                    text = framework.scopePackages.take(4).joinToString("、") +
-                                        if (framework.scopePackages.size > 4) " 等" else "",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            Spacer(Modifier.height(6.dp))
-                            if (framework.runningProcesses.isEmpty()) {
-                                Text(
-                                    text = "暂无运行中的 Hook 进程",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        SwitchPreference(
+                            checked = settings.dynamicColor,
+                            onCheckedChange = { enabled ->
+                                repo.updateSettings { it.copy(dynamicColor = enabled) }
+                            },
+                            title = stringResource(R.string.settings_dynamic_color),
+                            summary = if (dynamicColorAvailable) {
+                                stringResource(R.string.settings_dynamic_color_summary)
                             } else {
-                                Text("运行中的 Hook 进程：", style = MaterialTheme.typography.bodySmall)
-                                framework.runningProcesses.take(6).forEach { process ->
+                                stringResource(R.string.settings_dynamic_color_unavailable)
+                            },
+                            enabled = dynamicColorAvailable
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        SwitchPreference(
+                            checked = settings.pureBlackDark,
+                            onCheckedChange = { enabled ->
+                                repo.updateSettings { it.copy(pureBlackDark = enabled) }
+                            },
+                            title = stringResource(R.string.settings_pure_black),
+                            summary = stringResource(R.string.settings_pure_black_summary)
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        OverlayDropdownPreference(
+                            items = columnItems,
+                            selectedIndex = settings.homeGridColumns.coerceIn(1, 4) - 1,
+                            title = stringResource(R.string.settings_grid_columns),
+                            onSelectedIndexChange = { index ->
+                                repo.updateSettings { it.copy(homeGridColumns = index + 1) }
+                            }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        SwitchPreference(
+                            checked = settings.compactCards,
+                            onCheckedChange = { enabled ->
+                                repo.updateSettings { it.copy(compactCards = enabled) }
+                            },
+                            title = stringResource(R.string.settings_compact_cards),
+                            summary = stringResource(R.string.settings_compact_cards_summary)
+                        )
+                    }
+                }
+
+                item(key = "apps_title", contentType = "title") {
+                    SettingsSectionTitle(text = stringResource(R.string.settings_section_apps))
+                }
+                item(key = "apps", contentType = "card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        SwitchPreference(
+                            checked = settings.showSystemAppsByDefault,
+                            onCheckedChange = { enabled ->
+                                repo.updateSettings { it.copy(showSystemAppsByDefault = enabled) }
+                            },
+                            title = stringResource(R.string.settings_show_system_apps),
+                            summary = stringResource(R.string.settings_show_system_apps_summary)
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        SwitchPreference(
+                            checked = settings.autoRequestScopeOnSave,
+                            onCheckedChange = { enabled ->
+                                repo.updateSettings { it.copy(autoRequestScopeOnSave = enabled) }
+                            },
+                            title = stringResource(R.string.settings_auto_scope),
+                            summary = stringResource(R.string.settings_auto_scope_summary)
+                        )
+                    }
+                }
+
+                item(key = "backup_title", contentType = "title") {
+                    SettingsSectionTitle(text = stringResource(R.string.settings_section_backup))
+                }
+                item(key = "backup", contentType = "card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_import_config),
+                            summary = stringResource(R.string.settings_import_config_summary),
+                            onClick = { importLauncher.launch("*/*") }
+                        )
+                        HorizontalDivider(modifier = Modifier.padding(start = 16.dp))
+                        ArrowPreference(
+                            title = stringResource(R.string.settings_export_config),
+                            summary = stringResource(R.string.settings_export_config_summary),
+                            onClick = { exportConfig() }
+                        )
+                    }
+                }
+
+                item(key = "module_title", contentType = "title") {
+                    SettingsSectionTitle(text = stringResource(R.string.settings_section_module))
+                }
+                item(key = "module", contentType = "card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(AppSpacing.lg)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.sm)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                StatusBadge(
+                                    text = stringResource(
+                                        if (framework.isConnected) {
+                                            R.string.settings_framework_connected
+                                        } else {
+                                            R.string.settings_framework_disconnected
+                                        }
+                                    ),
+                                    tone = if (framework.isConnected) {
+                                        BadgeTone.SUCCESS
+                                    } else {
+                                        BadgeTone.ERROR
+                                    }
+                                )
+                                if (framework.isConnected) {
+                                    Spacer(Modifier.width(AppSpacing.sm))
                                     Text(
-                                        text = "· ${process.processName}（PID ${process.pid}）· v${process.loadedVersionCode}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        text = frameworkLabel,
+                                        style = MiuixTheme.textStyles.body2,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                if (framework.runningProcesses.size > 6) {
-                                    Text(
-                                        text = "…另有 ${framework.runningProcesses.size - 6} 个进程",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
                             }
-                        } else {
-                            Text(
-                                text = "在 Xposed 管理器中启用本模块、勾选目标应用作用域并重启应用。",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        val scopeMessage = framework.lastScopeMessage
-                        if (!scopeMessage.isNullOrBlank()) {
-                            Spacer(Modifier.height(8.dp))
-                            Text(
-                                text = "最近消息：$scopeMessage",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                            if (!framework.isConnected) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.settings_framework_disconnected_hint
+                                    ),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        SectionHeader(title = "关于", subtitle = "工作原理与配置状态")
-                        Text(
-                            text = "Feature Manager 通过 Xposed Hook 拦截目标应用对系统 Feature 的查询，可按应用强制开启或关闭指定特性；模板是可复用的规则集，可用于批量配置。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "规则生效状态由 ConfigProvider 快照查询与 LOADED 广播更新；最近生效时间与配置版本可在应用规则页查看。",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = "配置版本 (revision)：${state.revision}",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Text(
-                            text = "已配置应用：${state.appConfigs.size} · 自定义模板：${state.customTemplates.size} · 已上报进程：${state.loadedStates.size}",
-                            style = MaterialTheme.typography.labelMedium
+                item(key = "about_title", contentType = "title") {
+                    SettingsSectionTitle(text = stringResource(R.string.settings_section_about))
+                }
+                item(key = "about", contentType = "card") {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        insideMargin = PaddingValues(0.dp)
+                    ) {
+                        BasicComponent(
+                            title = stringResource(R.string.app_name),
+                            summary = stringResource(
+                                R.string.settings_about_version,
+                                versionName.ifBlank { "?" }
+                            )
                         )
                     }
                 }
@@ -299,60 +355,14 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SettingSwitch(
-    title: String,
-    description: String,
-    checked: Boolean,
-    enabled: Boolean = true,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(text = title, style = MaterialTheme.typography.bodyMedium)
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            enabled = enabled
+private fun SettingsSectionTitle(text: String, first: Boolean = false) {
+    SmallTitle(
+        text = text,
+        insideMargin = PaddingValues(
+            start = AppSpacing.lg,
+            end = AppSpacing.lg,
+            top = if (first) AppSpacing.xs else AppSpacing.xl,
+            bottom = 6.dp
         )
-    }
-}
-
-@Composable
-private fun <T> ChipChoiceRow(
-    label: String,
-    entries: List<T>,
-    selected: T,
-    labelOf: (T) -> String,
-    onSelect: (T) -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-        Text(text = label, style = MaterialTheme.typography.titleSmall)
-        Spacer(Modifier.height(6.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(entries) { entry ->
-                FilterChip(
-                    selected = entry == selected,
-                    onClick = { onSelect(entry) },
-                    label = {
-                        Text(
-                            text = labelOf(entry),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                )
-            }
-        }
-    }
+    )
 }

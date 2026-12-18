@@ -1,62 +1,39 @@
-/*
- * Copyright 2026 The Android Open Source Project
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     https://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 package io.github.indusy55.featuremanager.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import io.github.indusy55.featuremanager.data.AccentStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import io.github.indusy55.featuremanager.data.AppearanceSettings
 import io.github.indusy55.featuremanager.data.ThemeMode
+import top.yukonga.miuix.kmp.theme.ColorSchemeMode
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.theme.defaultTextStyles
 
-private data class AccentPalette(
-    val lightPrimary: Color,
-    val lightContainer: Color,
-    val darkPrimary: Color,
-    val darkContainer: Color
-)
-
-private val ACCENTS: Map<AccentStyle, AccentPalette> = mapOf(
-    AccentStyle.INDIGO to AccentPalette(
-        Color(0xFF435E97), Color(0xFFD9E2FF),
-        Color(0xFFAFC2F5), Color(0xFF2B3B62)
-    ),
-    AccentStyle.TEAL to AccentPalette(
-        Color(0xFF006B63), Color(0xFFB1F0E4),
-        Color(0xFF76D9C9), Color(0xFF005047)
-    ),
-    AccentStyle.AMBER to AccentPalette(
-        Color(0xFF8A5A00), Color(0xFFFFDFA2),
-        Color(0xFFFFCB6B), Color(0xFF634100)
-    ),
-    AccentStyle.CRIMSON to AccentPalette(
-        Color(0xFF9C2542), Color(0xFFFFD3DC),
-        Color(0xFFFFA9B9), Color(0xFF70132C)
-    ),
-    AccentStyle.VIOLET to AccentPalette(
-        Color(0xFF6740A0), Color(0xFFE8DDFF),
-        Color(0xFFCFB6FF), Color(0xFF4B2D78)
-    )
+/**
+ * Calmer Miuix scale: page titles stay under 26sp, card titles 16sp, body 14-15sp,
+ * and captions never drop below 12sp. Line heights are explicit to keep rows airy.
+ */
+private val AppTextStyles = defaultTextStyles(
+    main = TextStyle(fontSize = 15.sp, lineHeight = 21.sp),
+    paragraph = TextStyle(fontSize = 15.sp, lineHeight = 23.sp),
+    body1 = TextStyle(fontSize = 15.sp, lineHeight = 22.sp),
+    body2 = TextStyle(fontSize = 14.sp, lineHeight = 20.sp),
+    button = TextStyle(fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium),
+    footnote1 = TextStyle(fontSize = 13.sp, lineHeight = 18.sp),
+    footnote2 = TextStyle(fontSize = 12.sp, lineHeight = 16.sp),
+    headline1 = TextStyle(fontSize = 16.sp, lineHeight = 23.sp),
+    headline2 = TextStyle(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+    subtitle = TextStyle(fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium),
+    title1 = TextStyle(fontSize = 26.sp, lineHeight = 34.sp),
+    title2 = TextStyle(fontSize = 22.sp, lineHeight = 30.sp),
+    title3 = TextStyle(fontSize = 18.sp, lineHeight = 25.sp, fontWeight = FontWeight.Medium),
+    title4 = TextStyle(fontSize = 16.sp, lineHeight = 23.sp, fontWeight = FontWeight.Medium),
 )
 
 @Composable
@@ -69,53 +46,43 @@ fun FeatureManagerTheme(
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
     }
-    val context = LocalContext.current
-    val palette = ACCENTS[settings.accentStyle] ?: ACCENTS.getValue(AccentStyle.INDIGO)
-
-    val baseScheme = when {
-        settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    val dynamicColorAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val colorSchemeMode = when {
+        settings.dynamicColor && dynamicColorAvailable -> when (settings.themeMode) {
+            ThemeMode.SYSTEM -> ColorSchemeMode.MonetSystem
+            ThemeMode.LIGHT -> ColorSchemeMode.MonetLight
+            ThemeMode.DARK -> ColorSchemeMode.MonetDark
         }
 
-        darkTheme -> darkColorScheme(
-            primary = palette.darkPrimary,
-            onPrimary = Color(0xFF101622),
-            primaryContainer = palette.darkContainer,
-            onPrimaryContainer = Color(0xFFE3EAFF),
-            secondary = palette.darkPrimary,
-            secondaryContainer = palette.darkContainer
-        )
-
-        else -> lightColorScheme(
-            primary = palette.lightPrimary,
-            onPrimary = Color.White,
-            primaryContainer = palette.lightContainer,
-            onPrimaryContainer = Color(0xFF101A33),
-            secondary = palette.lightPrimary,
-            secondaryContainer = palette.lightContainer
+        else -> when (settings.themeMode) {
+            ThemeMode.SYSTEM -> ColorSchemeMode.System
+            ThemeMode.LIGHT -> ColorSchemeMode.Light
+            ThemeMode.DARK -> ColorSchemeMode.Dark
+        }
+    }
+    val controller = remember(colorSchemeMode, darkTheme) {
+        ThemeController(
+            colorSchemeMode = colorSchemeMode,
+            isDark = darkTheme
         )
     }
 
-    val colorScheme = if (darkTheme && settings.pureBlackDark) {
-        baseScheme.copy(
+    // Always use the colors overload: mixing MiuixTheme(controller) and MiuixTheme(colors)
+    // swaps call sites and disposes the whole navigation tree when theme mode changes.
+    val resolvedColors = controller.currentColors()
+    val colors = if (darkTheme && settings.pureBlackDark) {
+        resolvedColors.copy(
             background = Color.Black,
-            surface = Color(0xFF08090B),
-            surfaceVariant = Color(0xFF16181D),
-            surfaceDim = Color.Black,
-            surfaceBright = Color(0xFF1A1C20),
-            surfaceContainerLowest = Color.Black,
-            surfaceContainerLow = Color(0xFF0A0B0D),
-            surfaceContainer = Color(0xFF0F1115),
-            surfaceContainerHigh = Color(0xFF14161A),
-            surfaceContainerHighest = Color(0xFF1A1C20)
+            surface = Color.Black,
+            surfaceVariant = Color(0xFF121212),
+            surfaceContainer = Color(0xFF111111),
+            surfaceContainerHigh = Color(0xFF1A1A1A),
+            surfaceContainerHighest = Color(0xFF222222),
+            dividerLine = Color(0xFF262626),
+            outline = Color(0xFF333333)
         )
     } else {
-        baseScheme
+        resolvedColors
     }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    MiuixTheme(colors = colors, textStyles = AppTextStyles, content = content)
 }

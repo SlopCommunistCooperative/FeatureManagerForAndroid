@@ -1,24 +1,15 @@
 package io.github.indusy55.featuremanager.ui.components
-import androidx.compose.ui.draw.alpha
-import androidx.compose.runtime.setValue
-import io.github.indusy55.featuremanager.i18n.i18n
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.getValue
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,54 +17,74 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.AssistChipDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import io.github.indusy55.featuremanager.i18n.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import io.github.indusy55.featuremanager.core.FeatureCategory
+import io.github.indusy55.featuremanager.R
+import io.github.indusy55.featuremanager.core.ConfigContract
 import io.github.indusy55.featuremanager.data.AppFeatureConfig
 import io.github.indusy55.featuremanager.data.AppListRepository
-import io.github.indusy55.featuremanager.data.Decision
-import io.github.indusy55.featuremanager.data.DeviceFeatureItem
 import io.github.indusy55.featuremanager.data.FeatureTemplate
 import io.github.indusy55.featuremanager.data.LoadedProcessState
+import io.github.indusy55.featuremanager.i18n.localizedDescription
+import io.github.indusy55.featuremanager.i18n.localizedName
 import io.github.indusy55.featuremanager.service.FrameworkStatus
-import java.text.SimpleDateFormat
-import java.util.Date
+import io.github.indusy55.featuremanager.ui.theme.AppLayout
+import io.github.indusy55.featuremanager.ui.theme.AppSpacing
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.basic.Search
+import top.yukonga.miuix.kmp.icon.basic.SearchCleanup
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 @Composable
 fun AppIcon(packageName: String, size: Dp = 44.dp, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val repo = androidx.compose.runtime.remember(context) { AppListRepository.get(context) }
-    val icon by produceState<ImageBitmap?>(initialValue = null, packageName, repo) {
+    val repo = remember(context) { AppListRepository.get(context) }
+    val icon by produceState<ImageBitmap?>(
+        initialValue = repo.getCachedIcon(packageName),
+        packageName,
+        repo
+    ) {
         value = repo.getCachedIcon(packageName) ?: repo.loadAppIcon(packageName)
     }
     val shape = RoundedCornerShape(size / 4)
@@ -86,13 +97,13 @@ fun AppIcon(packageName: String, size: Dp = 44.dp, modifier: Modifier = Modifier
     } else {
         Box(
             modifier = modifier.size(size).clip(shape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = packageName.substringAfterLast('.').take(1).uppercase(Locale.ROOT),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                style = MiuixTheme.textStyles.title4,
+                color = MiuixTheme.colorScheme.onSurfaceContainerVariant
             )
         }
     }
@@ -106,154 +117,29 @@ fun StatusBadge(
     tone: BadgeTone = BadgeTone.NEUTRAL,
     modifier: Modifier = Modifier
 ) {
+    val colors = MiuixTheme.colorScheme
     val (container, content) = when (tone) {
-        BadgeTone.SUCCESS -> MaterialTheme.colorScheme.primaryContainer to MaterialTheme.colorScheme.onPrimaryContainer
-        BadgeTone.WARNING -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
-        BadgeTone.ERROR -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-        BadgeTone.INFO -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
-        BadgeTone.NEUTRAL -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
+        BadgeTone.SUCCESS -> colors.tertiaryContainer to colors.onTertiaryContainer
+        BadgeTone.WARNING -> colors.secondaryVariant to colors.onSecondaryVariant
+        BadgeTone.ERROR -> colors.errorContainer to colors.onErrorContainer
+        BadgeTone.INFO -> colors.secondaryVariant to colors.onSecondaryVariant
+        BadgeTone.NEUTRAL -> colors.surfaceContainerHigh to colors.onSurfaceSecondary
     }
-    AssistChip(
-        modifier = modifier.height(28.dp),
-        onClick = {},
-        enabled = false,
-        colors = AssistChipDefaults.assistChipColors(
-            disabledContainerColor = container,
-            disabledLabelColor = content,
-            disabledLeadingIconContentColor = content
-        ),
-        label = {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelSmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-    )
-}
-
-@Composable
-fun SectionHeader(
-    title: String,
-    subtitle: String? = null,
-    trailing: (@Composable () -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth().padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(container)
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-            if (!subtitle.isNullOrBlank()) {
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-        trailing?.invoke()
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RuleDecisionSelector(
-    current: Decision,
-    onSelect: (Decision) -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false
-) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        Decision.entries.forEach { decision ->
-            val label = when (decision) {
-                Decision.DEFAULT -> "默认"
-                Decision.FORCE_TRUE -> "开启"
-                Decision.FORCE_FALSE -> "关闭"
-            }
-            FilterChip(
-                selected = current == decision,
-                onClick = { onSelect(decision) },
-                label = {
-                    Text(
-                        text = label,
-                        style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium
-                    )
-                },
-                leadingIcon = if (current == decision) {
-                    { Icon(Icons.Filled.Check, contentDescription = null, Modifier.size(14.dp)) }
-                } else {
-                    null
-                },
-                colors = FilterChipDefaults.filterChipColors(),
-                modifier = Modifier.height(if (compact) 30.dp else 34.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun FeatureRuleRow(
-    item: DeviceFeatureItem,
-    decision: Decision,
-    onDecisionChange: (Decision) -> Unit,
-    modifier: Modifier = Modifier,
-    compact: Boolean = false
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (decision != Decision.DEFAULT) {
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            }
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote2,
+            color = content,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = item.spec.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = item.spec.name,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                if (item.spec.category == FeatureCategory.CUSTOM) {
-                    StatusBadge(text = "自定义", tone = BadgeTone.NEUTRAL)
-                } else if (item.deviceAvailableByDefault) {
-                    StatusBadge(text = "设备原生", tone = BadgeTone.INFO)
-                }
-            }
-            if (!compact && item.spec.description.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = item.spec.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            RuleDecisionSelector(
-                current = decision,
-                onSelect = onDecisionChange,
-                compact = compact
-            )
-        }
     }
 }
 
@@ -265,29 +151,27 @@ fun AppScopeStatusChip(
     modifier: Modifier = Modifier,
     configRevision: Int? = null,
     expectedFingerprint: String? = null,
-    compact: Boolean = false
+    rulesEnabled: Boolean = true
 ) {
-    val now = System.currentTimeMillis()
-    val rulesMatch = if (!expectedFingerprint.isNullOrBlank()) {
-        loadedState?.rulesFingerprint == expectedFingerprint
-    } else {
-        configRevision == null || loadedState?.configVersion == configRevision
+    val matches = when {
+        loadedState == null -> false
+        !expectedFingerprint.isNullOrBlank() -> loadedState.rulesFingerprint == expectedFingerprint
+        configRevision != null -> loadedState.configVersion == configRevision
+        else -> true
     }
-    val versionMatches = rulesMatch
-    val isOutdated = loadedState != null && !versionMatches
-    val isFreshLoaded = loadedState != null && versionMatches &&
-        now - loadedState.timestamp < 15 * 60 * 1000L
-    val (text, tone) = when {
-        isOutdated -> "待生效" to BadgeTone.WARNING
-        frameworkStatus.isProcessHooked(packageName) -> "进程运行中" to BadgeTone.INFO
-        frameworkStatus.isPackageInScope(packageName) -> "已在作用域" to BadgeTone.WARNING
-        else -> "未加入作用域" to BadgeTone.ERROR
+    val isOutdated = loadedState != null && !matches
+    val isFresh = loadedState != null && matches && loadedState.isFresh()
+    val (textRes, tone) = when {
+        !rulesEnabled -> R.string.scope_status_disabled to BadgeTone.NEUTRAL
+        isOutdated -> R.string.scope_status_pending to BadgeTone.WARNING
+        isFresh -> R.string.scope_status_loaded to BadgeTone.SUCCESS
+        frameworkStatus.isProcessHooked(packageName) ->
+            R.string.scope_status_running to BadgeTone.INFO
+        frameworkStatus.isPackageInScope(packageName) ->
+            R.string.scope_status_in_scope to BadgeTone.INFO
+        else -> R.string.scope_status_not_in_scope to BadgeTone.ERROR
     }
-    StatusBadge(
-        text = if (compact && text.length > 10) text.substringBefore(" (") else text,
-        tone = tone,
-        modifier = modifier
-    )
+    StatusBadge(text = stringResource(textRes), tone = tone, modifier = modifier)
 }
 
 @Composable
@@ -300,29 +184,40 @@ fun EmptyState(
     onAction: (() -> Unit)? = null
 ) {
     Column(
-        modifier = modifier.fillMaxWidth().padding(32.dp),
+        modifier = modifier.fillMaxWidth().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(56.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(12.dp))
-        Text(text = title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(34.dp),
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+        }
+        Spacer(Modifier.height(AppSpacing.lg))
+        Text(text = title, style = MiuixTheme.textStyles.title4)
+        Spacer(Modifier.height(AppSpacing.sm))
         Text(
             text = message,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            textAlign = TextAlign.Center
         )
         if (actionLabel != null && onAction != null) {
-            Spacer(Modifier.height(16.dp))
-            androidx.compose.material3.Button(onClick = onAction) {
-                Text(actionLabel)
+            Spacer(Modifier.height(AppSpacing.xl))
+            Button(
+                onClick = onAction,
+                colors = ButtonDefaults.buttonColorsPrimary()
+            ) {
+                Text(actionLabel, style = MiuixTheme.textStyles.button)
             }
         }
     }
@@ -336,24 +231,149 @@ fun SearchField(
     modifier: Modifier = Modifier,
     onSearch: (() -> Unit)? = null
 ) {
-    OutlinedTextField(
+    val colors = MiuixTheme.colorScheme
+    BasicTextField(
         value = query,
         onValueChange = onQueryChange,
         modifier = modifier.fillMaxWidth(),
-        placeholder = { Text(placeholder) },
-        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Filled.Close, contentDescription = "清除搜索")
+        textStyle = MiuixTheme.textStyles.body1.copy(color = colors.onSurface),
+        singleLine = true,
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() }),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(42.dp)
+                    .clip(RoundedCornerShape(21.dp))
+                    .background(colors.surfaceContainerHigh)
+                    .padding(start = 14.dp, end = if (query.isEmpty()) 14.dp else 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = MiuixIcons.Basic.Search,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                    tint = colors.onSurfaceVariantSummary
+                )
+                Spacer(Modifier.width(AppSpacing.sm))
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    if (query.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = MiuixTheme.textStyles.body1,
+                            color = colors.onSurfaceVariantSummary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    innerTextField()
+                }
+                if (query.isNotEmpty()) {
+                    IconButton(
+                        onClick = { onQueryChange("") },
+                        modifier = Modifier.size(38.dp)
+                    ) {
+                        Icon(
+                            imageVector = MiuixIcons.Basic.SearchCleanup,
+                            contentDescription = stringResource(R.string.action_clear_search),
+                            modifier = Modifier.size(18.dp),
+                            tint = colors.onSurfaceVariantSummary
+                        )
+                    }
                 }
             }
-        } else {
-            null
-        },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onSearch?.invoke() })
+        }
+    )
+}
+
+@Composable
+fun AppTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String? = null,
+    singleLine: Boolean = true,
+    minLines: Int = 1,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default
+) {
+    val colors = MiuixTheme.colorScheme
+    val interactionSource = remember { MutableInteractionSource() }
+    val focused by interactionSource.collectIsFocusedAsState()
+    Column(modifier = modifier) {
+        if (label != null) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.height(6.dp))
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TextField(
+                value = value,
+                onValueChange = onValueChange,
+                modifier = Modifier.fillMaxWidth(),
+                insideMargin = DpSize(16.dp, if (singleLine) 11.dp else 12.dp),
+                cornerRadius = AppLayout.cardRadius,
+                label = "",
+                borderColor = if (isError) colors.error else colors.primary,
+                textStyle = MiuixTheme.textStyles.body1,
+                singleLine = singleLine,
+                minLines = minLines,
+                keyboardOptions = keyboardOptions,
+                keyboardActions = keyboardActions,
+                interactionSource = interactionSource
+            )
+            if (value.isEmpty() && !focused && !placeholder.isNullOrEmpty()) {
+                Text(
+                    text = placeholder,
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(horizontal = 16.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun TextActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    minWidth: Dp = 0.dp,
+    minHeight: Dp = 40.dp,
+    insideMargin: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+) {
+    val colors = MiuixTheme.colorScheme
+    TextButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        colors = ButtonDefaults.textButtonColors(
+            color = Color.Transparent,
+            disabledColor = Color.Transparent,
+            textColor = if (danger) colors.error else colors.primary,
+            disabledTextColor = colors.disabledOnSecondaryVariant
+        ),
+        minWidth = minWidth,
+        minHeight = minHeight,
+        insideMargin = insideMargin
     )
 }
 
@@ -361,187 +381,243 @@ fun SearchField(
 fun TemplateCard(
     template: FeatureTemplate,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onDuplicate: (() -> Unit)? = null,
-    onDelete: (() -> Unit)? = null
+    onApply: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
+    val colors = MiuixTheme.colorScheme
     Card(
         modifier = modifier.fillMaxWidth(),
-        onClick = onClick,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        )
+        cornerRadius = AppLayout.cardRadius,
+        insideMargin = PaddingValues(0.dp)
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(text = template.name, style = MaterialTheme.typography.titleSmall)
-                    Spacer(Modifier.height(2.dp))
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(topStart = AppLayout.cardRadius, topEnd = AppLayout.cardRadius))
+                    .clickable(onClick = onClick)
+                    .padding(start = AppSpacing.lg, end = AppSpacing.lg, top = 14.dp, bottom = AppSpacing.sm)
+            ) {
+                Text(text = template.localizedName(), style = MiuixTheme.textStyles.title4)
+                val description = template.localizedDescription()
+                if (description.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        text = template.subtitle,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                if (template.badge.isNotBlank()) {
-                    StatusBadge(
-                        text = template.badge,
-                        tone = if (template.builtIn) BadgeTone.SUCCESS else BadgeTone.INFO
+                        text = description,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
-            if (template.description.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = AppSpacing.lg, end = AppSpacing.xs, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    text = template.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    text = stringResource(
+                        R.string.configured_app_counts,
+                        template.enabledCount,
+                        template.disabledCount
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatusBadge(text = "开启 ${template.enabledCount}", tone = BadgeTone.SUCCESS)
-                StatusBadge(text = "关闭 ${template.disabledCount}", tone = BadgeTone.ERROR)
-                Spacer(Modifier.weight(1f))
-                if (onDuplicate != null) {
-                    IconButton(onClick = onDuplicate, modifier = Modifier.size(32.dp)) {
-                        Text("⧉", style = MaterialTheme.typography.titleMedium)
-                    }
-                }
-                if (onDelete != null) {
-                    IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            Icons.Filled.Close,
-                            contentDescription = "删除模板",
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
+                TextActionButton(
+                    text = stringResource(R.string.action_apply_short),
+                    onClick = onApply,
+                    insideMargin = PaddingValues(horizontal = AppSpacing.md, vertical = AppSpacing.sm)
+                )
             }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun ConfiguredAppCard(
     packageName: String,
     label: String,
     config: AppFeatureConfig,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
-    loadedVersion: Int? = null,
-    compact: Boolean = false,
-    onAppInfo: (() -> Unit)? = null,
-    onRemoveRules: (() -> Unit)? = null,
-    rulesEnabled: Boolean = true,
-    onToggleEnabled: (() -> Unit)? = null,
+    loaded: Boolean = false,
+    compact: Boolean = false
 ) {
-    val iconSize = if (compact) 48.dp else 64.dp
-    var menuExpanded by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 2.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    val colors = MiuixTheme.colorScheme
+    val iconSize = if (compact) 44.dp else 48.dp
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        cornerRadius = AppLayout.cardRadius,
+        onClick = onClick,
+        onLongPress = onLongClick,
+        showIndication = true,
+        insideMargin = PaddingValues(horizontal = AppSpacing.sm, vertical = AppSpacing.md)
     ) {
-        Box(
-            modifier = Modifier
-                .size(iconSize)
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = { menuExpanded = true }
-                ),
-            contentAlignment = Alignment.TopEnd
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(modifier = Modifier.alpha(if (rulesEnabled) 1f else 0.35f)) {
-                AppIcon(packageName = packageName, size = iconSize)
-            }
-            if (loadedVersion != null) {
-                Box(
-                    modifier = Modifier
-                        .size(12.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary)
-                        .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape)
-                )
-            }
-            if (onAppInfo != null || onRemoveRules != null || onToggleEnabled != null) {
-                DropdownMenu(
-                    expanded = menuExpanded,
-                    onDismissRequest = { menuExpanded = false },
-                    offset = DpOffset(x = 0.dp, y = iconSize)
-                ) {
-                    onAppInfo?.let { action ->
-                        DropdownMenuItem(
-                            text = { Text("应用信息".i18n()) },
-                            onClick = { action(); menuExpanded = false }
-                        )
-                    }
-                    onRemoveRules?.let { action ->
-                        DropdownMenuItem(
-                            text = { Text("取消规则".i18n()) },
-                            onClick = { action(); menuExpanded = false }
-                        )
-                    }
-                    onToggleEnabled?.let { action ->
-                        DropdownMenuItem(
-                            text = { Text(if (rulesEnabled) "禁用规则".i18n() else "启用规则".i18n()) },
-                            onClick = { action(); menuExpanded = false }
-                        )
-                    }
+            Box(
+                modifier = Modifier.size(iconSize),
+                contentAlignment = Alignment.TopEnd
+            ) {
+                Box(modifier = Modifier.alpha(if (config.enabled) 1f else 0.35f)) {
+                    AppIcon(packageName = packageName, size = iconSize)
+                }
+                if (loaded) {
+                    Box(
+                        modifier = Modifier
+                            .size(11.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary)
+                            .border(2.dp, colors.surfaceContainer, CircleShape)
+                    )
                 }
             }
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            color = if (rulesEnabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-            },
-        )
-        Text(
-            text = "+${config.enabledCount}  ·  -${config.disabledCount}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1
-        )
-        if (!rulesEnabled) {
+            Spacer(Modifier.height(AppSpacing.sm))
             Text(
-                text = "规则已禁用".i18n(),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = label,
+                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                color = if (config.enabled) colors.onSurface else colors.onSurface.copy(alpha = 0.55f)
+            )
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = stringResource(
+                    R.string.configured_app_counts,
+                    config.enabledCount,
+                    config.disabledCount
+                ),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
                 maxLines = 1
             )
-        }
-        if (loadedVersion != null) {
             Text(
-                text = "已生效 v$loadedVersion",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
+                text = when {
+                    !config.enabled -> stringResource(R.string.rules_disabled_label)
+                    loaded -> stringResource(R.string.scope_status_loaded)
+                    else -> stringResource(R.string.scope_status_pending)
+                },
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
                 maxLines = 1
             )
         }
     }
 }
 
-fun formatLoadedTime(timestamp: Long): String {
-    if (timestamp <= 0L) return "未知"
-    val fmt = SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault())
-    return fmt.format(Date(timestamp))
+@Composable
+fun CustomFeatureDialog(
+    show: Boolean,
+    existingFeature: (String) -> Boolean,
+    onAdd: (featureName: String, displayName: String) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    var featureInput by rememberSaveable(show) { mutableStateOf("") }
+    var displayNameInput by rememberSaveable(show) { mutableStateOf("") }
+    val trimmed = featureInput.trim()
+    val valid = ConfigContract.isValidPackageName(trimmed)
+    val invalid = trimmed.isNotEmpty() && !valid
+    val duplicate = valid && existingFeature(trimmed)
+    val canAdd = trimmed.isNotEmpty() && valid && !duplicate
+    val colors = MiuixTheme.colorScheme
+
+    fun submit() {
+        if (!canAdd) return
+        onAdd(trimmed, displayNameInput.trim())
+        onDismissRequest()
+    }
+
+    OverlayDialog(
+        show = show,
+        title = stringResource(R.string.template_editor_add_custom_title),
+        onDismissRequest = onDismissRequest
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {
+            AppTextField(
+                value = featureInput,
+                onValueChange = { featureInput = it },
+                label = stringResource(R.string.custom_feature_id_label),
+                placeholder = stringResource(R.string.feature_name_hint),
+                isError = invalid || duplicate,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (invalid) {
+                Text(
+                    text = stringResource(R.string.template_editor_feature_invalid),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.error
+                )
+            } else if (duplicate) {
+                Text(
+                    text = stringResource(R.string.template_editor_feature_exists),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.error
+                )
+            }
+            AppTextField(
+                value = displayNameInput,
+                onValueChange = { if (it.length <= 60) displayNameInput = it },
+                label = stringResource(R.string.custom_feature_display_name_label),
+                placeholder = stringResource(R.string.custom_feature_display_name_hint),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { submit() }),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(AppSpacing.sm)
+            ) {
+                TextButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = onDismissRequest,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { submit() },
+                    enabled = canAdd,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary()
+                ) {
+                    Text(
+                        text = stringResource(R.string.action_add),
+                        style = MiuixTheme.textStyles.button
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val loadedTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault())
+
+fun formatLoadedTime(timestamp: Long): String? {
+    if (timestamp <= 0L) return null
+    return loadedTimeFormatter.format(Instant.ofEpochMilli(timestamp))
 }
 
 @Composable
 fun RuleCountSummary(config: AppFeatureConfig, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        StatusBadge(text = "强制开启 ${config.enabledCount}", tone = BadgeTone.SUCCESS)
-        StatusBadge(text = "强制关闭 ${config.disabledCount}", tone = BadgeTone.ERROR)
-    }
+    Text(
+        text = if (!config.hasActiveRules) {
+            stringResource(R.string.rules_empty)
+        } else {
+            stringResource(
+                R.string.configured_app_counts,
+                config.enabledCount,
+                config.disabledCount
+            )
+        },
+        style = MiuixTheme.textStyles.footnote1,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        modifier = modifier
+    )
 }
