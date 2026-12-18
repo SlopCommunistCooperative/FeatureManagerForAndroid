@@ -145,7 +145,7 @@ class FeatureManagerModule : XposedModule() {
                 val original = chain.proceed()
 
                 @Suppress("UNCHECKED_CAST")
-                val source = original as? Array<FeatureInfo>
+                val source = original as? Array<FeatureInfo?>
                     ?: return@intercept original
 
                 val rules = ConfigClient.resolve(
@@ -155,29 +155,14 @@ class FeatureManagerModule : XposedModule() {
                     log = { module.logDebug(it) }
                 )
 
-                val result = ArrayList<FeatureInfo>(source.size + rules.add.size)
-                val existingNames = HashSet<String>(source.size + rules.add.size)
-                for (info in source) {
-                    val name = info?.name
-                    if (name.isNullOrEmpty()) continue
-                    if (rules.remove.contains(name)) continue
-                    if (existingNames.add(name)) {
-                        result.add(info)
-                    }
-                }
-
-                for (name in rules.add.sorted()) {
-                    if (!existingNames.add(name)) continue
-                    val synthetic = FeatureInfo().apply {
+                applyFeatureRules(source, rules.add, rules.remove, { it?.name }) { name ->
+                    FeatureInfo().apply {
                         this.name = name
                         this.version = 0
                         this.flags = 0
                         this.reqGlEsVersion = 0
                     }
-                    result.add(synthetic)
                 }
-
-                result.toTypedArray()
             }
     }
 
