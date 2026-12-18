@@ -8,6 +8,7 @@ import io.github.indusy55.featuremanager.data.BuiltinTemplates
 import io.github.indusy55.featuremanager.data.Decision
 import io.github.indusy55.featuremanager.data.LOADED_FRESH_MS
 import io.github.indusy55.featuremanager.data.LoadedProcessState
+import io.github.indusy55.featuremanager.data.PersistedAppState
 import io.github.indusy55.featuremanager.data.cleanFeatureLabels
 import io.github.indusy55.featuremanager.data.isFreshlyLoaded
 import org.junit.Assert.assertEquals
@@ -64,6 +65,41 @@ class CoreLogicTest {
         )
 
         assertEquals(mapOf("com.example.mode" to "Desktop mode"), labels)
+    }
+
+    @Test
+    fun undoClearRestoresDisabledRulesAndMetadataWithoutAffectingOtherApps() {
+        val previous = AppFeatureConfig(
+            packageName = "com.example.app",
+            rules = mapOf("example.desktop" to Decision.FORCE_TRUE),
+            appliedTemplates = listOf("Desktop"),
+            enabled = false,
+            featureLabels = mapOf("example.desktop" to "Desktop mode")
+        )
+        val other = previous.copy(packageName = "com.example.other", enabled = true)
+        val cleared = PersistedAppState(appConfigs = mapOf(other.packageName to other))
+
+        val restored = cleared.restoreAppRules(previous)
+
+        assertEquals(previous, restored.appConfigs[previous.packageName])
+        assertFalse(restored.appConfigs.getValue(previous.packageName).isEffective)
+        assertEquals(other, restored.appConfigs[other.packageName])
+    }
+
+    @Test
+    fun undoTemplateRemovesNewConfigOrKeepsALaterSwitchChange() {
+        val pkg = "com.example.app"
+        val current = AppFeatureConfig(
+            packageName = pkg,
+            rules = mapOf("example.desktop" to Decision.FORCE_TRUE),
+            enabled = false
+        )
+        val state = PersistedAppState(appConfigs = mapOf(pkg to current))
+        val empty = AppFeatureConfig(packageName = pkg)
+        val previous = empty.copy(rules = mapOf("example.tv" to Decision.FORCE_FALSE))
+
+        assertTrue(state.restoreAppRules(empty).appConfigs.isEmpty())
+        assertEquals(previous.copy(enabled = false), state.restoreAppRules(previous).appConfigs[pkg])
     }
 
     @Test

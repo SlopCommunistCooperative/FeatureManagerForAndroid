@@ -172,6 +172,15 @@ data class PersistedAppState(
 ) {
     val allTemplates: List<FeatureTemplate>
         get() = BuiltinTemplates.ALL + customTemplates
+
+    internal fun restoreAppRules(previous: AppFeatureConfig): PersistedAppState {
+        val pkg = previous.packageName
+        if (!previous.hasActiveRules) return copy(appConfigs = appConfigs - pkg)
+
+        // Keep a later switch change if the app still has rules.
+        val enabled = appConfigs[pkg]?.enabled ?: previous.enabled
+        return copy(appConfigs = appConfigs + (pkg to previous.copy(enabled = enabled)))
+    }
 }
 
 object BuiltinTemplates {
