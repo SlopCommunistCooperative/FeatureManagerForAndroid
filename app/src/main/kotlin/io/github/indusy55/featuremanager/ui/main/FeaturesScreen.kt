@@ -74,6 +74,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Delete
+import top.yukonga.miuix.kmp.icon.extended.Refresh
 import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -104,7 +105,7 @@ fun FeaturesScreen(
     var pendingDelete by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(Unit) {
-        appRepo.ensureLoaded()
+        appRepo.loadDeviceSystemFeatures()
     }
 
     val catalog = remember(deviceFeatures, state.customFeatures) {
@@ -156,6 +157,15 @@ fun FeaturesScreen(
             AdaptiveTopAppBar(
                 title = stringResource(R.string.features_title),
                 actions = {
+                    IconButton(onClick = {
+                        scope.launch { appRepo.loadDeviceSystemFeatures() }
+                    }) {
+                        Icon(
+                            imageVector = MiuixIcons.Refresh,
+                            contentDescription = stringResource(R.string.features_refresh),
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
                     IconButton(onClick = { showAddDialog = true }) {
                         Icon(
                             imageVector = MiuixIcons.Add,

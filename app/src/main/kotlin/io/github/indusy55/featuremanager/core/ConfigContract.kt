@@ -76,6 +76,7 @@ object FeatureCatalog {
     const val FEATURE_CHROME_ARC_DEVICE_MGMT = "org.chromium.arc.device_management"
     const val FEATURE_GOOGLE_AT_HOME = "com.google.android.tv"
     const val FEATURE_DESKTOP_GMS = "com.google.desktop.gms"
+    const val FEATURE_TELEVISION = "android.hardware.type.television"
 
     val KNOWN_FEATURES: List<FeatureSpec> = listOf(
         // Form factor / Variant (PC, TV, Watch, Automotive, Embedded)
@@ -116,7 +117,7 @@ object FeatureCatalog {
             descriptionRes = R.string.feat_leanback_only_desc
         ),
         FeatureSpec(
-            name = PackageManager.FEATURE_TELEVISION,
+            name = FEATURE_TELEVISION,
             labelRes = R.string.feat_television_label,
             category = FeatureCategory.FORM_FACTOR,
             descriptionRes = R.string.feat_television_desc
@@ -364,6 +365,8 @@ object FeatureCatalog {
     private val BY_NAME: Map<String, FeatureSpec> = KNOWN_FEATURES.associateBy { it.name }
 
     fun findSpec(name: String): FeatureSpec? = BY_NAME[name]
+
+    fun apiInfo(name: String): FeatureApiInfo? = FEATURE_API_METADATA[name]
 
     fun simplifyFeatureName(name: String): String {
         return name

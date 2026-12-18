@@ -131,6 +131,12 @@
     <string name="features_delete_message">Delete “%1$s”? Rules using it in apps and templates will also be removed.</string>
     <string name="features_not_found_title">Feature not found</string>
     <string name="features_not_found_message">This feature may have been deleted.</string>
+    <string name="features_refresh">Refresh features</string>
+    <string name="features_device_available">Declared on this device</string>
+    <string name="features_device_version">Declared on this device · v%1$d</string>
+    <string name="features_device_unavailable">Not declared on this device</string>
+    <string name="features_api_since">Introduced in Android API %1$d</string>
+    <string name="features_api_deprecated">Deprecated since Android API %1$d</string>
     <string name="custom_feature_add_title">Add custom feature</string>
 
     <!-- App rules -->

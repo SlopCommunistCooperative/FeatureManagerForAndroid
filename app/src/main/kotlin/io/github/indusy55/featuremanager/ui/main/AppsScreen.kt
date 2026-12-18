@@ -149,7 +149,7 @@ fun AppsScreen(
                 actions = {
                     IconButton(onClick = {
                         FrameworkService.refreshStatus()
-                        scope.launch { appRepo.refreshInstalledApps() }
+                        scope.launch { appRepo.ensureLoaded(forceRefresh = true) }
                     }) {
                         Icon(
                             imageVector = MiuixIcons.Refresh,

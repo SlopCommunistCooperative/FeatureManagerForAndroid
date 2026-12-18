@@ -131,6 +131,12 @@
     <string name="features_delete_message">删除“%1$s”？应用和模板中使用它的规则也会被移除。</string>
     <string name="features_not_found_title">特性不存在</string>
     <string name="features_not_found_message">该特性可能已被删除。</string>
+    <string name="features_refresh">刷新特性</string>
+    <string name="features_device_available">本机已声明</string>
+    <string name="features_device_version">本机已声明 · 版本 %1$d</string>
+    <string name="features_device_unavailable">本机未声明</string>
+    <string name="features_api_since">Android API %1$d 引入</string>
+    <string name="features_api_deprecated">Android API %1$d 起已弃用</string>
     <string name="custom_feature_add_title">添加自定义特性</string>
 
     <!-- 应用规则 -->

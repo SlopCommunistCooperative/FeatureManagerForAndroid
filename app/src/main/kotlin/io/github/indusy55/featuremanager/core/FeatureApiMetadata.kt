@@ -1,0 +1,162 @@
+package io.github.indusy55.featuremanager.core
+
+/** Android API metadata for system features declared by [android.content.pm.PackageManager]. */
+data class FeatureApiInfo(
+    val introducedApi: Int,
+    val deprecatedApi: Int = 0
+)
+
+/**
+ * Generated from the Android 37 SDK PackageManager feature constants and api-versions.xml.
+ * Update this table when syncing the curated feature catalog with a new compile SDK.
+ */
+internal val FEATURE_API_METADATA: Map<String, FeatureApiInfo> = mapOf(
+    "android.hardware.audio.low_latency" to FeatureApiInfo(introducedApi = 9), // FEATURE_AUDIO_LOW_LATENCY
+    "android.hardware.audio.output" to FeatureApiInfo(introducedApi = 21), // FEATURE_AUDIO_OUTPUT
+    "android.hardware.audio.pro" to FeatureApiInfo(introducedApi = 23), // FEATURE_AUDIO_PRO
+    "android.hardware.audio.spatial.headtracking.low_latency" to FeatureApiInfo(introducedApi = 36), // FEATURE_AUDIO_SPATIAL_HEADTRACKING_LOW_LATENCY
+    "android.hardware.biometrics.face" to FeatureApiInfo(introducedApi = 29), // FEATURE_FACE
+    "android.hardware.biometrics.iris" to FeatureApiInfo(introducedApi = 29), // FEATURE_IRIS
+    "android.hardware.bluetooth" to FeatureApiInfo(introducedApi = 8), // FEATURE_BLUETOOTH
+    "android.hardware.bluetooth_le" to FeatureApiInfo(introducedApi = 18), // FEATURE_BLUETOOTH_LE
+    "android.hardware.bluetooth_le.channel_sounding" to FeatureApiInfo(introducedApi = 36), // FEATURE_BLUETOOTH_LE_CHANNEL_SOUNDING
+    "android.hardware.camera" to FeatureApiInfo(introducedApi = 7), // FEATURE_CAMERA
+    "android.hardware.camera.any" to FeatureApiInfo(introducedApi = 17), // FEATURE_CAMERA_ANY
+    "android.hardware.camera.ar" to FeatureApiInfo(introducedApi = 28), // FEATURE_CAMERA_AR
+    "android.hardware.camera.autofocus" to FeatureApiInfo(introducedApi = 7), // FEATURE_CAMERA_AUTOFOCUS
+    "android.hardware.camera.capability.manual_post_processing" to FeatureApiInfo(introducedApi = 21), // FEATURE_CAMERA_CAPABILITY_MANUAL_POST_PROCESSING
+    "android.hardware.camera.capability.manual_sensor" to FeatureApiInfo(introducedApi = 21), // FEATURE_CAMERA_CAPABILITY_MANUAL_SENSOR
+    "android.hardware.camera.capability.raw" to FeatureApiInfo(introducedApi = 21), // FEATURE_CAMERA_CAPABILITY_RAW
+    "android.hardware.camera.concurrent" to FeatureApiInfo(introducedApi = 30), // FEATURE_CAMERA_CONCURRENT
+    "android.hardware.camera.external" to FeatureApiInfo(introducedApi = 20), // FEATURE_CAMERA_EXTERNAL
+    "android.hardware.camera.flash" to FeatureApiInfo(introducedApi = 7), // FEATURE_CAMERA_FLASH
+    "android.hardware.camera.front" to FeatureApiInfo(introducedApi = 9), // FEATURE_CAMERA_FRONT
+    "android.hardware.camera.level.full" to FeatureApiInfo(introducedApi = 21), // FEATURE_CAMERA_LEVEL_FULL
+    "android.hardware.consumerir" to FeatureApiInfo(introducedApi = 19), // FEATURE_CONSUMER_IR
+    "android.hardware.ethernet" to FeatureApiInfo(introducedApi = 24), // FEATURE_ETHERNET
+    "android.hardware.faketouch" to FeatureApiInfo(introducedApi = 11), // FEATURE_FAKETOUCH
+    "android.hardware.faketouch.multitouch.distinct" to FeatureApiInfo(introducedApi = 13), // FEATURE_FAKETOUCH_MULTITOUCH_DISTINCT
+    "android.hardware.faketouch.multitouch.jazzhand" to FeatureApiInfo(introducedApi = 13), // FEATURE_FAKETOUCH_MULTITOUCH_JAZZHAND
+    "android.hardware.fingerprint" to FeatureApiInfo(introducedApi = 23), // FEATURE_FINGERPRINT
+    "android.hardware.gamepad" to FeatureApiInfo(introducedApi = 21), // FEATURE_GAMEPAD
+    "android.hardware.hardware_keystore" to FeatureApiInfo(introducedApi = 31), // FEATURE_HARDWARE_KEYSTORE
+    "android.hardware.identity_credential" to FeatureApiInfo(introducedApi = 31), // FEATURE_IDENTITY_CREDENTIAL_HARDWARE
+    "android.hardware.identity_credential_direct_access" to FeatureApiInfo(introducedApi = 31), // FEATURE_IDENTITY_CREDENTIAL_HARDWARE_DIRECT_ACCESS
+    "android.hardware.keystore.app_attest_key" to FeatureApiInfo(introducedApi = 31), // FEATURE_KEYSTORE_APP_ATTEST_KEY
+    "android.hardware.keystore.limited_use_key" to FeatureApiInfo(introducedApi = 31), // FEATURE_KEYSTORE_LIMITED_USE_KEY
+    "android.hardware.keystore.single_use_key" to FeatureApiInfo(introducedApi = 31), // FEATURE_KEYSTORE_SINGLE_USE_KEY
+    "android.hardware.location" to FeatureApiInfo(introducedApi = 8), // FEATURE_LOCATION
+    "android.hardware.location.gps" to FeatureApiInfo(introducedApi = 8), // FEATURE_LOCATION_GPS
+    "android.hardware.location.network" to FeatureApiInfo(introducedApi = 8), // FEATURE_LOCATION_NETWORK
+    "android.hardware.microphone" to FeatureApiInfo(introducedApi = 8), // FEATURE_MICROPHONE
+    "android.hardware.nfc" to FeatureApiInfo(introducedApi = 9), // FEATURE_NFC
+    "android.hardware.nfc.ese" to FeatureApiInfo(introducedApi = 29), // FEATURE_NFC_OFF_HOST_CARD_EMULATION_ESE
+    "android.hardware.nfc.hce" to FeatureApiInfo(introducedApi = 19), // FEATURE_NFC_HOST_CARD_EMULATION
+    "android.hardware.nfc.hcef" to FeatureApiInfo(introducedApi = 24), // FEATURE_NFC_HOST_CARD_EMULATION_NFCF
+    "android.hardware.nfc.uicc" to FeatureApiInfo(introducedApi = 29), // FEATURE_NFC_OFF_HOST_CARD_EMULATION_UICC
+    "android.hardware.npu" to FeatureApiInfo(introducedApi = 37), // FEATURE_NEURAL_PROCESSING_UNIT
+    "android.hardware.opengles.aep" to FeatureApiInfo(introducedApi = 21), // FEATURE_OPENGLES_EXTENSION_PACK
+    "android.hardware.ram.low" to FeatureApiInfo(introducedApi = 27), // FEATURE_RAM_LOW
+    "android.hardware.ram.normal" to FeatureApiInfo(introducedApi = 27), // FEATURE_RAM_NORMAL
+    "android.hardware.screen.landscape" to FeatureApiInfo(introducedApi = 13), // FEATURE_SCREEN_LANDSCAPE
+    "android.hardware.screen.portrait" to FeatureApiInfo(introducedApi = 13), // FEATURE_SCREEN_PORTRAIT
+    "android.hardware.se.omapi.ese" to FeatureApiInfo(introducedApi = 30), // FEATURE_SE_OMAPI_ESE
+    "android.hardware.se.omapi.sd" to FeatureApiInfo(introducedApi = 30), // FEATURE_SE_OMAPI_SD
+    "android.hardware.se.omapi.uicc" to FeatureApiInfo(introducedApi = 30), // FEATURE_SE_OMAPI_UICC
+    "android.hardware.security.model.compatible" to FeatureApiInfo(introducedApi = 31), // FEATURE_SECURITY_MODEL_COMPATIBLE
+    "android.hardware.sensor.accelerometer" to FeatureApiInfo(introducedApi = 8), // FEATURE_SENSOR_ACCELEROMETER
+    "android.hardware.sensor.accelerometer_limited_axes" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_ACCELEROMETER_LIMITED_AXES
+    "android.hardware.sensor.accelerometer_limited_axes_uncalibrated" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_ACCELEROMETER_LIMITED_AXES_UNCALIBRATED
+    "android.hardware.sensor.ambient_temperature" to FeatureApiInfo(introducedApi = 21), // FEATURE_SENSOR_AMBIENT_TEMPERATURE
+    "android.hardware.sensor.barometer" to FeatureApiInfo(introducedApi = 9), // FEATURE_SENSOR_BAROMETER
+    "android.hardware.sensor.compass" to FeatureApiInfo(introducedApi = 8), // FEATURE_SENSOR_COMPASS
+    "android.hardware.sensor.dynamic.head_tracker" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_DYNAMIC_HEAD_TRACKER
+    "android.hardware.sensor.gyroscope" to FeatureApiInfo(introducedApi = 9), // FEATURE_SENSOR_GYROSCOPE
+    "android.hardware.sensor.gyroscope_limited_axes" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_GYROSCOPE_LIMITED_AXES
+    "android.hardware.sensor.gyroscope_limited_axes_uncalibrated" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_GYROSCOPE_LIMITED_AXES_UNCALIBRATED
+    "android.hardware.sensor.heading" to FeatureApiInfo(introducedApi = 33), // FEATURE_SENSOR_HEADING
+    "android.hardware.sensor.heartrate" to FeatureApiInfo(introducedApi = 20), // FEATURE_SENSOR_HEART_RATE
+    "android.hardware.sensor.heartrate.ecg" to FeatureApiInfo(introducedApi = 21), // FEATURE_SENSOR_HEART_RATE_ECG
+    "android.hardware.sensor.hifi_sensors" to FeatureApiInfo(introducedApi = 23), // FEATURE_HIFI_SENSORS
+    "android.hardware.sensor.hinge_angle" to FeatureApiInfo(introducedApi = 30), // FEATURE_SENSOR_HINGE_ANGLE
+    "android.hardware.sensor.light" to FeatureApiInfo(introducedApi = 7), // FEATURE_SENSOR_LIGHT
+    "android.hardware.sensor.proximity" to FeatureApiInfo(introducedApi = 7), // FEATURE_SENSOR_PROXIMITY
+    "android.hardware.sensor.relative_humidity" to FeatureApiInfo(introducedApi = 21), // FEATURE_SENSOR_RELATIVE_HUMIDITY
+    "android.hardware.sensor.stepcounter" to FeatureApiInfo(introducedApi = 19), // FEATURE_SENSOR_STEP_COUNTER
+    "android.hardware.sensor.stepdetector" to FeatureApiInfo(introducedApi = 19), // FEATURE_SENSOR_STEP_DETECTOR
+    "android.hardware.strongbox_keystore" to FeatureApiInfo(introducedApi = 28), // FEATURE_STRONGBOX_KEYSTORE
+    "android.hardware.telephony" to FeatureApiInfo(introducedApi = 7), // FEATURE_TELEPHONY
+    "android.hardware.telephony.calling" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_CALLING
+    "android.hardware.telephony.cdma" to FeatureApiInfo(introducedApi = 7), // FEATURE_TELEPHONY_CDMA
+    "android.hardware.telephony.data" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_DATA
+    "android.hardware.telephony.euicc" to FeatureApiInfo(introducedApi = 28), // FEATURE_TELEPHONY_EUICC
+    "android.hardware.telephony.euicc.mep" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_EUICC_MEP
+    "android.hardware.telephony.gsm" to FeatureApiInfo(introducedApi = 7), // FEATURE_TELEPHONY_GSM
+    "android.hardware.telephony.ims" to FeatureApiInfo(introducedApi = 29), // FEATURE_TELEPHONY_IMS
+    "android.hardware.telephony.mbms" to FeatureApiInfo(introducedApi = 28), // FEATURE_TELEPHONY_MBMS
+    "android.hardware.telephony.messaging" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_MESSAGING
+    "android.hardware.telephony.radio.access" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_RADIO_ACCESS
+    "android.hardware.telephony.subscription" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELEPHONY_SUBSCRIPTION
+    "android.hardware.thread_network" to FeatureApiInfo(introducedApi = 36), // FEATURE_THREAD_NETWORK
+    "android.hardware.touchscreen" to FeatureApiInfo(introducedApi = 8), // FEATURE_TOUCHSCREEN
+    "android.hardware.touchscreen.multitouch" to FeatureApiInfo(introducedApi = 7), // FEATURE_TOUCHSCREEN_MULTITOUCH
+    "android.hardware.touchscreen.multitouch.distinct" to FeatureApiInfo(introducedApi = 8), // FEATURE_TOUCHSCREEN_MULTITOUCH_DISTINCT
+    "android.hardware.touchscreen.multitouch.jazzhand" to FeatureApiInfo(introducedApi = 9), // FEATURE_TOUCHSCREEN_MULTITOUCH_JAZZHAND
+    "android.hardware.type.automotive" to FeatureApiInfo(introducedApi = 23), // FEATURE_AUTOMOTIVE
+    "android.hardware.type.embedded" to FeatureApiInfo(introducedApi = 26), // FEATURE_EMBEDDED
+    "android.hardware.type.pc" to FeatureApiInfo(introducedApi = 27), // FEATURE_PC
+    "android.hardware.type.television" to FeatureApiInfo(introducedApi = 16, deprecatedApi = 21), // FEATURE_TELEVISION
+    "android.hardware.type.watch" to FeatureApiInfo(introducedApi = 20), // FEATURE_WATCH
+    "android.hardware.usb.accessory" to FeatureApiInfo(introducedApi = 12), // FEATURE_USB_ACCESSORY
+    "android.hardware.usb.host" to FeatureApiInfo(introducedApi = 12), // FEATURE_USB_HOST
+    "android.hardware.uwb" to FeatureApiInfo(introducedApi = 34), // FEATURE_UWB
+    "android.hardware.vr.headtracking" to FeatureApiInfo(introducedApi = 26), // FEATURE_VR_HEADTRACKING
+    "android.hardware.vr.high_performance" to FeatureApiInfo(introducedApi = 24), // FEATURE_VR_MODE_HIGH_PERFORMANCE
+    "android.hardware.vulkan.compute" to FeatureApiInfo(introducedApi = 26), // FEATURE_VULKAN_HARDWARE_COMPUTE
+    "android.hardware.vulkan.level" to FeatureApiInfo(introducedApi = 24), // FEATURE_VULKAN_HARDWARE_LEVEL
+    "android.hardware.vulkan.version" to FeatureApiInfo(introducedApi = 24), // FEATURE_VULKAN_HARDWARE_VERSION
+    "android.hardware.wifi" to FeatureApiInfo(introducedApi = 8), // FEATURE_WIFI
+    "android.hardware.wifi.aware" to FeatureApiInfo(introducedApi = 26), // FEATURE_WIFI_AWARE
+    "android.hardware.wifi.direct" to FeatureApiInfo(introducedApi = 14), // FEATURE_WIFI_DIRECT
+    "android.hardware.wifi.passpoint" to FeatureApiInfo(introducedApi = 27), // FEATURE_WIFI_PASSPOINT
+    "android.hardware.wifi.rtt" to FeatureApiInfo(introducedApi = 28), // FEATURE_WIFI_RTT
+    "android.software.activities_on_secondary_displays" to FeatureApiInfo(introducedApi = 26), // FEATURE_ACTIVITIES_ON_SECONDARY_DISPLAYS
+    "android.software.app_widgets" to FeatureApiInfo(introducedApi = 18), // FEATURE_APP_WIDGETS
+    "android.software.autofill" to FeatureApiInfo(introducedApi = 26), // FEATURE_AUTOFILL
+    "android.software.backup" to FeatureApiInfo(introducedApi = 20), // FEATURE_BACKUP
+    "android.software.cant_save_state" to FeatureApiInfo(introducedApi = 28), // FEATURE_CANT_SAVE_STATE
+    "android.software.companion_device_setup" to FeatureApiInfo(introducedApi = 26), // FEATURE_COMPANION_DEVICE_SETUP
+    "android.software.connectionservice" to FeatureApiInfo(introducedApi = 21, deprecatedApi = 33), // FEATURE_CONNECTION_SERVICE
+    "android.software.controls" to FeatureApiInfo(introducedApi = 30), // FEATURE_CONTROLS
+    "android.software.credentials" to FeatureApiInfo(introducedApi = 34), // FEATURE_CREDENTIALS
+    "android.software.device_admin" to FeatureApiInfo(introducedApi = 19), // FEATURE_DEVICE_ADMIN
+    "android.software.device_id_attestation" to FeatureApiInfo(introducedApi = 37), // FEATURE_DEVICE_ID_ATTESTATION
+    "android.software.device_lock" to FeatureApiInfo(introducedApi = 34), // FEATURE_DEVICE_LOCK
+    "android.software.expanded_picture_in_picture" to FeatureApiInfo(introducedApi = 33), // FEATURE_EXPANDED_PICTURE_IN_PICTURE
+    "android.software.freeform_window_management" to FeatureApiInfo(introducedApi = 24), // FEATURE_FREEFORM_WINDOW_MANAGEMENT
+    "android.software.home_screen" to FeatureApiInfo(introducedApi = 18), // FEATURE_HOME_SCREEN
+    "android.software.input_methods" to FeatureApiInfo(introducedApi = 18), // FEATURE_INPUT_METHODS
+    "android.software.ipsec_tunnel_migration" to FeatureApiInfo(introducedApi = 34), // FEATURE_IPSEC_TUNNEL_MIGRATION
+    "android.software.ipsec_tunnels" to FeatureApiInfo(introducedApi = 29), // FEATURE_IPSEC_TUNNELS
+    "android.software.leanback" to FeatureApiInfo(introducedApi = 21), // FEATURE_LEANBACK
+    "android.software.leanback_only" to FeatureApiInfo(introducedApi = 26), // FEATURE_LEANBACK_ONLY
+    "android.software.live_tv" to FeatureApiInfo(introducedApi = 21), // FEATURE_LIVE_TV
+    "android.software.live_wallpaper" to FeatureApiInfo(introducedApi = 7), // FEATURE_LIVE_WALLPAPER
+    "android.software.managed_users" to FeatureApiInfo(introducedApi = 21), // FEATURE_MANAGED_USERS
+    "android.software.midi" to FeatureApiInfo(introducedApi = 23), // FEATURE_MIDI
+    "android.software.opengles.deqp.level" to FeatureApiInfo(introducedApi = 31), // FEATURE_OPENGLES_DEQP_LEVEL
+    "android.software.picture_in_picture" to FeatureApiInfo(introducedApi = 24), // FEATURE_PICTURE_IN_PICTURE
+    "android.software.print" to FeatureApiInfo(introducedApi = 20), // FEATURE_PRINTING
+    "android.software.secure_lock_screen" to FeatureApiInfo(introducedApi = 29), // FEATURE_SECURE_LOCK_SCREEN
+    "android.software.securely_removes_users" to FeatureApiInfo(introducedApi = 21), // FEATURE_SECURELY_REMOVES_USERS
+    "android.software.sip" to FeatureApiInfo(introducedApi = 9), // FEATURE_SIP
+    "android.software.sip.voip" to FeatureApiInfo(introducedApi = 9), // FEATURE_SIP_VOIP
+    "android.software.telecom" to FeatureApiInfo(introducedApi = 33), // FEATURE_TELECOM
+    "android.software.verified_boot" to FeatureApiInfo(introducedApi = 21), // FEATURE_VERIFIED_BOOT
+    "android.software.vr.mode" to FeatureApiInfo(introducedApi = 24, deprecatedApi = 28), // FEATURE_VR_MODE
+    "android.software.vulkan.deqp.level" to FeatureApiInfo(introducedApi = 30), // FEATURE_VULKAN_DEQP_LEVEL
+    "android.software.wallet_location_based_suggestions" to FeatureApiInfo(introducedApi = 34), // FEATURE_WALLET_LOCATION_BASED_SUGGESTIONS
+    "android.software.webview" to FeatureApiInfo(introducedApi = 20), // FEATURE_WEBVIEW
+    "android.software.window_magnification" to FeatureApiInfo(introducedApi = 33), // FEATURE_WINDOW_MAGNIFICATION
+    "android.sofware.nfc.beam" to FeatureApiInfo(introducedApi = 29), // FEATURE_NFC_BEAM
+)

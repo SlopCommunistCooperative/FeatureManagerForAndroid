@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.indusy55.featuremanager.R
+import io.github.indusy55.featuremanager.core.FeatureCatalog
 import io.github.indusy55.featuremanager.core.FeatureCategory
 import io.github.indusy55.featuremanager.data.AppListRepository
 import io.github.indusy55.featuremanager.data.FeatureRepository
@@ -67,7 +68,7 @@ fun FeatureDetailScreen(
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        appRepo.ensureLoaded()
+        appRepo.loadDeviceSystemFeatures()
     }
 
     val catalog = remember(deviceFeatures, state.customFeatures) {
@@ -76,10 +77,12 @@ fun FeatureDetailScreen(
             customLabels = state.customFeatures
         )
     }
-    val spec = remember(catalog, featureName) {
-        catalog.firstOrNull { it.spec.name == featureName }?.spec
+    val item = remember(catalog, featureName) {
+        catalog.firstOrNull { it.spec.name == featureName }
     }
+    val spec = item?.spec
     val isCustom = spec?.category == FeatureCategory.CUSTOM
+    val apiInfo = FeatureCatalog.apiInfo(featureName)
     val title = if (spec != null) spec.localizedLabel() else featureName
 
     Scaffold(
@@ -153,6 +156,41 @@ fun FeatureDetailScreen(
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                             )
+                            val deviceAvailable = item?.deviceAvailableByDefault == true
+                            val deviceVersion = item?.deviceVersion ?: 0
+                            val deviceStatus = when {
+                                !deviceAvailable -> stringResource(R.string.features_device_unavailable)
+                                deviceVersion > 0 -> stringResource(
+                                    R.string.features_device_version,
+                                    deviceVersion
+                                )
+                                else -> stringResource(R.string.features_device_available)
+                            }
+                            Text(
+                                text = deviceStatus,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            if (apiInfo != null && apiInfo.introducedApi > 1) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.features_api_since,
+                                        apiInfo.introducedApi
+                                    ),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                            }
+                            if (apiInfo != null && apiInfo.deprecatedApi > 0) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.features_api_deprecated,
+                                        apiInfo.deprecatedApi
+                                    ),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                            }
                             if (!isCustom) {
                                 val description = spec.localizedDescription()
                                 if (description.isNotBlank()) {
