@@ -3,23 +3,15 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![libxposed API 102](https://img.shields.io/badge/libxposed-API%20102-blue.svg)](https://github.com/JingMatrix/libxposed-api)
 
-部分 Android 应用会根据系统特性（system feature）判断设备形态，Google Play 也会依据这些特性决定下发的应用版本。Feature Manager 是一个基于 [libxposed API 102](https://github.com/JingMatrix/libxposed-api) 的 Xposed 模块，可按应用覆写 `PackageManager` 的特性视图：例如仅对 Google Play 伪造 PC 特性，而其他应用继续看到设备的原始特性。
+Feature Manager 是一个基于 [libxposed API 102](https://github.com/JingMatrix/libxposed-api) 的 Android Xposed 模块。它按应用覆写 `PackageManager` 对系统特性（system feature）的视图：为指定应用强制开启、屏蔽或补充特性，从而让该应用将设备识别为 PC、电视、平板、车机等不同形态，或验证应用对特定硬件/系统特性的依赖，同时不影响其他应用看到设备原始状态。
 
-## 使用示例：让 Google Play 提供 PC 版 Chrome
+主要能力：
 
-Chrome 在 Google Play 上会按设备形态提供不同版本：普通手机版与 PC / 桌面版并非同一安装包，PC 版提供扩展支持。要获取 PC 版，首先需要使 Google Play 商店自身识别到 PC 特性：
-
-1. 在 Xposed 管理器（如 LSPosed）中启用本模块，并将 Google Play 商店（`com.android.vending`）加入作用域。也可以在模块的“应用”页中找到该应用，点击右侧的 + 申请作用域。
-2. 打开“模板”，将内置的 **PC 桌面端 (Desktop / ARC)** 模板应用到 Google Play 商店。
-   - 该模板会强制启用 `android.hardware.type.pc`、`org.chromium.arc`、`com.google.desktop.gms` 等 PC / 桌面特性，同时关闭电视、手表、车机与蜂窝电话标识。
-   - 仅启用 `android.hardware.type.pc` 通常不足以触发 PC 版本；PC 版应用的清单与商店判断还会检查 ARC、Desktop GMS、自由窗口等特性，建议直接使用完整 PC 模板。
-3. 强制停止并重新打开 Google Play 商店。Google Play 会缓存设备画像，必要时可清除商店缓存/数据或重新登录以触发重新评估；清除数据会导致账号退出，操作前请评估影响。
-4. 在 Google Play 中搜索 Chrome（Canary / Dev / Beta 亦可尝试），查看是否提供 PC / 桌面版本并下载。
-5. 若安装后 Chrome 仍以手机界面运行或扩展支持未启用，通常是因为 Chrome 自身也会查询这些系统特性。将同一 PC 模板（或所需特性）应用到 Chrome，并强制停止后重新打开即可。
-
-该思路同样适用于其他形态模拟场景，如 Android TV、平板/折叠屏或车机。规则按应用生效，不会改变其他应用看到的系统特性。
-
-> 说明：Google Play 最终下发的版本还受服务端设备认证、账号、地区及应用自身策略影响；本模块只改变目标进程内的 `PackageManager` 查询结果，无法保证服务端一定返回特定版本。
+- **按应用生效**：每条规则只作用于目标应用进程，不会全局修改设备特性；
+- **三态覆盖**：每个特性支持默认（调用原方法）、强制开启、强制关闭三种规则；
+- **可复用模板**：将一组规则保存为模板，批量应用到多个应用，支持 patch 合并或整组替换；
+- **特性目录管理**：内置特性目录、当前设备动态扫描到的特性以及自定义特性统一管理，应用规则页和模板编辑页可直接选择；
+- **配置持久化与导入导出**：规则、模板、自定义特性与外观设置保存在本地，支持本地 JSON 导入导出。
 
 ## 功能页面
 
@@ -71,6 +63,22 @@ Chrome 在 Google Play 上会按设备形态提供不同版本：普通手机版
    - 添加目录中没有的特性名：先在“特性”页右上角 + 创建自定义特性，再回到应用或模板中启用。
 4. **强制停止并重新打开目标应用**。目标进程重新加载规则后，首页会显示“已生效”及加载时间。
 5. 若作用域已添加但规则仍未生效，请检查模块是否已在 Xposed 管理器中启用、框架是否已连接，以及目标应用是否确实重新启动。
+
+## 使用示例：让 Google Play 提供 PC 版 Chrome
+
+以下是一个具体的组合用法示例。Chrome 在 Google Play 上会按设备形态提供不同版本：普通手机版与 PC / 桌面版并非同一安装包，PC 版提供扩展支持。要获取 PC 版，需要让 Google Play 商店在判断设备形态时看到 PC 特性：
+
+1. 在 Xposed 管理器（如 LSPosed）中启用本模块，并将 Google Play 商店（`com.android.vending`）加入作用域。也可以在模块的“应用”页中找到该应用，点击右侧的 + 申请作用域。
+2. 打开“模板”，将内置的 **PC 桌面端 (Desktop / ARC)** 模板应用到 Google Play 商店。
+   - 该模板会强制启用 `android.hardware.type.pc`、`org.chromium.arc`、`com.google.desktop.gms` 等 PC / 桌面特性，同时关闭电视、手表、车机与蜂窝电话标识。
+   - 仅启用 `android.hardware.type.pc` 通常不足以触发 PC 版本；PC 版应用的清单与商店判断还会检查 ARC、Desktop GMS、自由窗口等特性，建议直接使用完整 PC 模板。
+3. 强制停止并重新打开 Google Play 商店。Google Play 会缓存设备画像，必要时可清除商店缓存/数据或重新登录以触发重新评估；清除数据会导致账号退出，操作前请评估影响。
+4. 在 Google Play 中搜索 Chrome（Canary / Dev / Beta 亦可尝试），查看是否提供 PC / 桌面版本并下载。
+5. 若安装后 Chrome 仍以手机界面运行或扩展支持未启用，通常是因为 Chrome 自身也会查询这些系统特性。将同一 PC 模板（或所需特性）应用到 Chrome，并强制停止后重新打开即可。
+
+该思路同样适用于其他形态模拟场景，如 Android TV、平板/折叠屏或车机。规则按应用生效，不会改变其他应用看到的系统特性。
+
+> 说明：Google Play 最终下发的版本还受服务端设备认证、账号、地区及应用自身策略影响；本模块只改变目标进程内的 `PackageManager` 查询结果，无法保证服务端一定返回特定版本。
 
 ## 工作原理
 
