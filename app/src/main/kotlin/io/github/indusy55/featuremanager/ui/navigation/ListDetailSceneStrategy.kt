@@ -45,6 +45,7 @@ const val TOP_LEVEL_TAB_KEY = "featuremanager.topLevelTab"
 const val ROLE_HOME = "list:home"
 const val ROLE_APPS = "list:apps"
 const val ROLE_TEMPLATES = "list:templates"
+const val ROLE_FEATURES = "tab:features"
 const val ROLE_SETTINGS = "tab:settings"
 const val ROLE_DETAIL = "detail"
 

@@ -53,7 +53,6 @@ import io.github.indusy55.featuremanager.service.FrameworkService
 import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
 import io.github.indusy55.featuremanager.ui.components.AppIcon
 import io.github.indusy55.featuremanager.ui.components.AppScopeStatusChip
-import io.github.indusy55.featuremanager.ui.components.CustomFeatureDialog
 import io.github.indusy55.featuremanager.ui.components.EmptyState
 import io.github.indusy55.featuremanager.ui.components.RuleCountSummary
 import io.github.indusy55.featuremanager.ui.components.SearchField
@@ -80,7 +79,6 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.More
 import top.yukonga.miuix.kmp.icon.extended.Search
@@ -124,7 +122,6 @@ fun AppRulesScreen(
 
     var query by rememberSaveable(packageName) { mutableStateOf("") }
     var replaceExisting by rememberSaveable(packageName) { mutableStateOf(false) }
-    var showFeatureDialog by rememberSaveable(packageName) { mutableStateOf(false) }
     var showTemplateDialog by rememberSaveable(packageName) { mutableStateOf(false) }
     var showMoreSheet by rememberSaveable(packageName) { mutableStateOf(false) }
     var autoScopeRequested by rememberSaveable(packageName) { mutableStateOf(false) }
@@ -166,10 +163,15 @@ fun AppRulesScreen(
         }
     }
 
-    val catalog = remember(deviceFeatures, config.rules.keys, config.featureLabels) {
+    val catalog = remember(
+        deviceFeatures,
+        config.rules.keys,
+        config.featureLabels,
+        state.customFeatures
+    ) {
         appRepo.buildCatalogWithDeviceState(
-            extraKeys = config.rules.keys,
-            customLabels = config.featureLabels
+            extraKeys = config.rules.keys + state.customFeatures.keys,
+            customLabels = config.featureLabels + state.customFeatures
         )
     }
     val groupedFeatures = remember(catalog, query, context) {
@@ -204,13 +206,6 @@ fun AppRulesScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { showFeatureDialog = true }) {
-                        Icon(
-                            imageVector = MiuixIcons.Add,
-                            contentDescription = stringResource(R.string.template_editor_add_custom_title),
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
                     if (config.hasActiveRules) {
                         IconButton(onClick = { showMoreSheet = true }) {
                             Icon(
@@ -401,16 +396,6 @@ fun AppRulesScreen(
                         repo.setDecision(packageName, feature, decision)
                         maybeAutoRequestScope()
                     },
-                    onRemoveCustom = { feature ->
-                        val label = catalog
-                            .firstOrNull { it.spec.name == feature }
-                            ?.spec
-                            ?.resolveLabel(context)
-                            ?: feature
-                        runUndoable(resources.getString(R.string.snack_feature_removed, label)) {
-                            repo.setDecision(packageName, feature, Decision.DEFAULT)
-                        }
-                    },
                     compact = state.settings.compactCards
                 )
 
@@ -426,27 +411,6 @@ fun AppRulesScreen(
                 }
             }
         }
-
-        CustomFeatureDialog(
-            show = showFeatureDialog,
-            existingFeature = { feature -> catalog.any { it.spec.name == feature } },
-            onAdd = { feature, displayName ->
-                repo.setDecision(
-                    packageName,
-                    feature,
-                    Decision.FORCE_TRUE,
-                    label = displayName.ifBlank { null }
-                )
-                notify(
-                    resources.getString(
-                        R.string.snack_feature_added,
-                        displayName.ifBlank { feature }
-                    )
-                )
-                maybeAutoRequestScope()
-            },
-            onDismissRequest = { showFeatureDialog = false }
-        )
 
         OverlayBottomSheet(
             show = showMoreSheet,

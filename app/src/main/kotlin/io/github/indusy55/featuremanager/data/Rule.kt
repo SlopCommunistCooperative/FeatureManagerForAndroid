@@ -166,6 +166,7 @@ data class PersistedAppState(
     val revision: Int = 1,
     val appConfigs: Map<String, AppFeatureConfig> = emptyMap(),
     val customTemplates: List<FeatureTemplate> = emptyList(),
+    val customFeatures: Map<String, String> = emptyMap(),
     val settings: AppearanceSettings = AppearanceSettings(),
     val loadedStates: Map<String, LoadedProcessState> = emptyMap()
 ) {

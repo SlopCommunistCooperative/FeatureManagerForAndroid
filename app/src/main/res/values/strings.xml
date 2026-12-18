@@ -5,6 +5,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_apps">Apps</string>
     <string name="nav_templates">Templates</string>
+    <string name="nav_features">Features</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Common -->
@@ -106,15 +107,29 @@
     <string name="template_editor_description">Description</string>
     <string name="template_editor_builtin_notice">Built-in templates cannot be edited directly; saving creates a custom copy.</string>
     <string name="template_editor_delete">Delete template</string>
-    <string name="template_editor_add_custom_title">Add custom feature</string>
     <string name="template_editor_search">Search features</string>
-    <string name="template_editor_added_feature">Added feature: %1$s</string>
     <string name="template_editor_feature_exists">This feature already exists</string>
     <string name="template_editor_feature_invalid">Invalid feature name; use a format like org.chromium.arc</string>
     <string name="template_editor_saved">Template “%1$s” saved</string>
     <string name="template_editor_empty_title">No matching features</string>
-    <string name="template_editor_empty_message">Try another keyword or add a custom feature above.</string>
+    <string name="template_editor_empty_message">Try another keyword.</string>
     <string name="template_editor_delete_message">Delete template “%1$s”? This cannot be undone.</string>
+
+    <!-- Features -->
+    <string name="features_title">Features</string>
+    <string name="features_search_placeholder">Search features</string>
+    <string name="features_filter_all">All</string>
+    <string name="features_filter_builtin">Built-in</string>
+    <string name="features_filter_custom">Custom</string>
+    <string name="features_empty_title">No matching features</string>
+    <string name="features_empty_message">Try another keyword or filter.</string>
+    <string name="features_custom_empty_title">No custom features</string>
+    <string name="features_custom_empty_message">Tap + to add a custom feature.</string>
+    <string name="features_snack_added">Added custom feature “%1$s”</string>
+    <string name="features_snack_deleted">Deleted custom feature “%1$s”</string>
+    <string name="features_delete_title">Delete custom feature</string>
+    <string name="features_delete_message">Delete “%1$s”? Rules using it in apps and templates will also be removed.</string>
+    <string name="custom_feature_add_title">Add custom feature</string>
 
     <!-- App rules -->
     <string name="rules_detail_title">Rules</string>
@@ -128,14 +143,12 @@
     <string name="custom_feature_display_name_label">Display name</string>
     <string name="custom_feature_display_name_hint">Optional, e.g. Desktop mode</string>
     <string name="action_delete_custom_feature">Delete custom feature</string>
-    <string name="snack_feature_removed">Removed custom feature: %1$s</string>
     <string name="app_rules_enable_switch">Enable</string>
     <string name="app_rules_loaded_line">Loaded · %1$s</string>
     <string name="app_rules_not_loaded">Not loaded in target process yet</string>
     <string name="app_rules_config_line">App version %1$s</string>
     <string name="app_rules_applied_templates">Applied templates: %1$s</string>
     <string name="action_clear_rules">Clear rules</string>
-    <string name="snack_feature_added">Added and force-enabled: %1$s</string>
     <string name="app_rules_apply_template">Apply template</string>
     <string name="app_rules_more_actions">More actions</string>
     <string name="app_rules_choose_template">Choose template</string>
@@ -145,7 +158,7 @@
     <string name="snack_template_replaced">Replaced rules with template: %1$s</string>
     <string name="app_rules_search">Search features</string>
     <string name="app_rules_empty_title">No matching features</string>
-    <string name="app_rules_empty_message">Try another keyword or add a custom feature.</string>
+    <string name="app_rules_empty_message">Try another keyword.</string>
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>

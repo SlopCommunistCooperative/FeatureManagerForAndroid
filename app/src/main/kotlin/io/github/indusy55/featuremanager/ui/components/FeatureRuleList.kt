@@ -34,11 +34,7 @@ import io.github.indusy55.featuremanager.i18n.localizedLabel
 import io.github.indusy55.featuremanager.ui.theme.AppLayout
 import io.github.indusy55.featuremanager.ui.theme.AppSpacing
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -111,8 +107,7 @@ fun FeatureRuleRow(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     first: Boolean = true,
-    last: Boolean = true,
-    onRemoveCustom: (() -> Unit)? = null
+    last: Boolean = true
 ) {
     val colors = MiuixTheme.colorScheme
     val shape = RoundedCornerShape(
@@ -123,7 +118,6 @@ fun FeatureRuleRow(
     )
     val description = item.spec.localizedDescription()
     val label = item.spec.localizedLabel()
-    val isCustom = item.spec.category == FeatureCategory.CUSTOM
     Box(modifier = modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier
@@ -156,37 +150,11 @@ fun FeatureRuleRow(
                         }
                     }
                     Spacer(Modifier.width(AppSpacing.sm))
-                    if (isCustom) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            RuleDecisionSelector(
-                                current = decision,
-                                onSelect = onDecisionChange,
-                                modifier = Modifier.width(98.dp),
-                                options = listOf(Decision.FORCE_TRUE, Decision.FORCE_FALSE)
-                            )
-                            if (onRemoveCustom != null) {
-                                IconButton(
-                                    onClick = onRemoveCustom,
-                                    modifier = Modifier.size(40.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = MiuixIcons.Delete,
-                                        contentDescription = stringResource(
-                                            R.string.action_delete_custom_feature
-                                        ),
-                                        modifier = Modifier.size(18.dp),
-                                        tint = colors.error
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        RuleDecisionSelector(
-                            current = decision,
-                            onSelect = onDecisionChange,
-                            modifier = Modifier.width(146.dp)
-                        )
-                    }
+                    RuleDecisionSelector(
+                        current = decision,
+                        onSelect = onDecisionChange,
+                        modifier = Modifier.width(146.dp)
+                    )
                 }
                 if (!compact && description.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
@@ -220,7 +188,6 @@ fun LazyListScope.featureRuleItems(
     grouped: Map<FeatureCategory, List<DeviceFeatureItem>>,
     rules: Map<String, Decision>,
     onDecisionChange: (String, Decision) -> Unit,
-    onRemoveCustom: (String) -> Unit,
     compact: Boolean
 ) {
     FeatureCategory.entries.forEach { category ->
@@ -243,12 +210,7 @@ fun LazyListScope.featureRuleItems(
                 onDecisionChange = { onDecisionChange(item.spec.name, it) },
                 compact = compact,
                 first = index == 0,
-                last = index == categoryItems.lastIndex,
-                onRemoveCustom = if (item.spec.category == FeatureCategory.CUSTOM) {
-                    { onRemoveCustom(item.spec.name) }
-                } else {
-                    null
-                }
+                last = index == categoryItems.lastIndex
             )
         }
     }

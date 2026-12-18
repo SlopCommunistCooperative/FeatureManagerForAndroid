@@ -62,6 +62,7 @@ import io.github.indusy55.featuremanager.ui.HomeIcon
 import io.github.indusy55.featuremanager.ui.LocalTwoPane
 import io.github.indusy55.featuremanager.ui.main.AppRulesScreen
 import io.github.indusy55.featuremanager.ui.main.AppsScreen
+import io.github.indusy55.featuremanager.ui.main.FeaturesScreen
 import io.github.indusy55.featuremanager.ui.main.HomeScreen
 import io.github.indusy55.featuremanager.ui.main.SettingsScreen
 import io.github.indusy55.featuremanager.ui.main.TemplateEditorScreen
@@ -73,6 +74,7 @@ import io.github.indusy55.featuremanager.ui.navigation.ListDetailSceneStrategy
 import io.github.indusy55.featuremanager.ui.navigation.LocalDetailBackProgress
 import io.github.indusy55.featuremanager.ui.navigation.NoNavTransform
 import io.github.indusy55.featuremanager.ui.navigation.ROLE_APPS
+import io.github.indusy55.featuremanager.ui.navigation.ROLE_FEATURES
 import io.github.indusy55.featuremanager.ui.navigation.ROLE_HOME
 import io.github.indusy55.featuremanager.ui.navigation.ROLE_SETTINGS
 import io.github.indusy55.featuremanager.ui.navigation.ROLE_TEMPLATES
@@ -95,6 +97,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.icon.extended.GridView
+import top.yukonga.miuix.kmp.icon.extended.Layers
 import top.yukonga.miuix.kmp.icon.extended.Settings
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -122,13 +125,19 @@ private data object TemplatesRoute : TopLevelRoute {
     override val icon: ImageVector = MiuixIcons.Folder
 }
 
+private data object FeaturesRoute : TopLevelRoute {
+    override val key: NavKey = FeaturesTab
+    override val labelRes: Int = R.string.nav_features
+    override val icon: ImageVector = MiuixIcons.Layers
+}
+
 private data object SettingsRoute : TopLevelRoute {
     override val key: NavKey = SettingsTab
     override val labelRes: Int = R.string.nav_settings
     override val icon: ImageVector = MiuixIcons.Settings
 }
 
-private val TOP_LEVEL_ROUTES = listOf(HomeRoute, AppsRoute, TemplatesRoute, SettingsRoute)
+private val TOP_LEVEL_ROUTES = listOf(HomeRoute, AppsRoute, TemplatesRoute, FeaturesRoute, SettingsRoute)
 
 /** Full 64dp-high, equal-width touch target for the phone bottom navigation bar. */
 @Composable
@@ -221,6 +230,9 @@ fun MainNavigation() {
                 TemplatesScreen(
                     onOpenTemplateEditor = { id -> nav.openDetail(TemplateEditorScreen(id)) }
                 )
+            }
+            entry<FeaturesTab>(metadata = topLevelMetadata(ROLE_FEATURES)) {
+                FeaturesScreen()
             }
             entry<SettingsTab>(metadata = topLevelMetadata(ROLE_SETTINGS)) {
                 SettingsScreen()
@@ -512,6 +524,7 @@ private fun NavKey.encodeNavKey(): String = when (this) {
     HomeTab -> "home"
     AppsTab -> "apps"
     TemplatesTab -> "templates"
+    FeaturesTab -> "features"
     SettingsTab -> "settings"
     is AppRulesScreen -> "app:$packageName"
     is TemplateEditorScreen -> "template:${templateId.orEmpty()}"
@@ -522,6 +535,7 @@ private fun decodeNavKey(raw: String): NavKey? = when {
     raw == "home" -> HomeTab
     raw == "apps" -> AppsTab
     raw == "templates" -> TemplatesTab
+    raw == "features" -> FeaturesTab
     raw == "settings" -> SettingsTab
     raw.startsWith("app:") -> raw.removePrefix("app:")
         .takeIf { it.isNotEmpty() }

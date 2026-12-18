@@ -40,7 +40,6 @@ import io.github.indusy55.featuremanager.i18n.resolveDescription
 import io.github.indusy55.featuremanager.i18n.resolveLabel
 import io.github.indusy55.featuremanager.ui.AdaptiveTopAppBar
 import io.github.indusy55.featuremanager.ui.components.AppTextField
-import io.github.indusy55.featuremanager.ui.components.CustomFeatureDialog
 import io.github.indusy55.featuremanager.ui.components.DecisionMapSaver
 import io.github.indusy55.featuremanager.ui.components.EmptyState
 import io.github.indusy55.featuremanager.ui.components.SearchField
@@ -60,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Add
 import top.yukonga.miuix.kmp.icon.extended.Back
 import top.yukonga.miuix.kmp.icon.extended.Folder
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -106,7 +104,6 @@ fun TemplateEditorScreen(
     }
     var query by rememberSaveable(templateId) { mutableStateOf("") }
     var showDeleteConfirm by rememberSaveable(templateId) { mutableStateOf(false) }
-    var showFeatureDialog by rememberSaveable(templateId) { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -121,7 +118,7 @@ fun TemplateEditorScreen(
         scope.launch { snackbarHostState.showSnackbar(message) }
     }
 
-    fun setDecision(feature: String, decision: Decision, label: String? = null) {
+    fun setDecision(feature: String, decision: Decision) {
         val next = LinkedHashMap(rules)
         val nextLabels = featureLabels.toMutableMap()
         if (decision == Decision.DEFAULT) {
@@ -129,14 +126,6 @@ fun TemplateEditorScreen(
             nextLabels.remove(feature)
         } else {
             next[feature] = decision
-            if (label != null) {
-                val cleanLabel = label.trim()
-                if (cleanLabel.isEmpty()) {
-                    nextLabels.remove(feature)
-                } else {
-                    nextLabels[feature] = cleanLabel
-                }
-            }
         }
         rules = next
         featureLabels = cleanFeatureLabels(nextLabels, next.keys)
@@ -189,10 +178,10 @@ fun TemplateEditorScreen(
     }
 
     val ruleKeys = rules.keys
-    val catalog = remember(deviceFeatures, ruleKeys, featureLabels) {
+    val catalog = remember(deviceFeatures, ruleKeys, featureLabels, state.customFeatures) {
         appRepo.buildCatalogWithDeviceState(
-            extraKeys = ruleKeys,
-            customLabels = featureLabels
+            extraKeys = ruleKeys + state.customFeatures.keys,
+            customLabels = featureLabels + state.customFeatures
         )
     }
     val keyword = query.trim()
@@ -227,13 +216,6 @@ fun TemplateEditorScreen(
                 },
                 actions = {
                     if (!templateMissing) {
-                        IconButton(onClick = { showFeatureDialog = true }) {
-                            Icon(
-                                imageVector = MiuixIcons.Add,
-                                contentDescription = stringResource(R.string.template_editor_add_custom_title),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
                         TextActionButton(
                             text = stringResource(R.string.action_save),
                             onClick = { saveTemplate() },
@@ -372,15 +354,6 @@ fun TemplateEditorScreen(
                         onDecisionChange = { feature, decision ->
                             setDecision(feature, decision)
                         },
-                        onRemoveCustom = { feature ->
-                            val label = catalog
-                                .firstOrNull { it.spec.name == feature }
-                                ?.spec
-                                ?.resolveLabel(context)
-                                ?: feature
-                            setDecision(feature, Decision.DEFAULT)
-                            notify(resources.getString(R.string.snack_feature_removed, label))
-                        },
                         compact = settings.compactCards
                     )
 
@@ -397,21 +370,6 @@ fun TemplateEditorScreen(
                 }
             }
         }
-
-        CustomFeatureDialog(
-            show = showFeatureDialog,
-            existingFeature = { feature -> catalog.any { it.spec.name == feature } },
-            onAdd = { feature, displayName ->
-                setDecision(feature, Decision.FORCE_TRUE, displayName)
-                notify(
-                    resources.getString(
-                        R.string.template_editor_added_feature,
-                        displayName.ifBlank { feature }
-                    )
-                )
-            },
-            onDismissRequest = { showFeatureDialog = false }
-        )
 
         OverlayDialog(
             show = showDeleteConfirm && editableCustom != null,

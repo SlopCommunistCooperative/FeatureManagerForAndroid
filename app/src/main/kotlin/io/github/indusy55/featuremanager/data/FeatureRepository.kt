@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.indusy55.featuremanager.R
 import io.github.indusy55.featuremanager.core.ConfigContract
+import io.github.indusy55.featuremanager.core.FeatureCatalog
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -250,6 +251,65 @@ class FeatureRepository private constructor(private val appContext: Context) {
         }
     }
 
+    fun saveCustomFeature(name: String, displayName: String) {
+        val cleanName = name.trim()
+        if (!ConfigContract.isValidPackageName(cleanName)) return
+        if (FeatureCatalog.findSpec(cleanName) != null) return
+        val cleanLabel = displayName.trim()
+        mutate(bumpRevision = false, notifyChange = false) { state ->
+            if (state.customFeatures[cleanName] == cleanLabel) return@mutate state
+            val updated = LinkedHashMap(state.customFeatures)
+            updated[cleanName] = cleanLabel
+            state.copy(customFeatures = updated)
+        }
+    }
+
+    fun deleteCustomFeature(name: String) {
+        val cleanName = name.trim()
+        if (cleanName.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val affectsRules = currentState.appConfigs.values.any { cleanName in it.rules } ||
+            currentState.customTemplates.any { cleanName in it.rules }
+        mutate(bumpRevision = affectsRules, notifyChange = affectsRules) { state ->
+            if (cleanName !in state.customFeatures &&
+                state.appConfigs.values.none { cleanName in it.rules || cleanName in it.featureLabels } &&
+                state.customTemplates.none { cleanName in it.rules || cleanName in it.featureLabels }
+            ) {
+                return@mutate state
+            }
+            val nextConfigs = LinkedHashMap<String, AppFeatureConfig>()
+            for ((pkg, config) in state.appConfigs) {
+                if (cleanName !in config.rules && cleanName !in config.featureLabels) {
+                    nextConfigs[pkg] = config
+                    continue
+                }
+                val nextRules = config.rules - cleanName
+                if (nextRules.isNotEmpty()) {
+                    nextConfigs[pkg] = config.copy(
+                        rules = nextRules,
+                        featureLabels = config.featureLabels - cleanName,
+                        updatedAt = now
+                    )
+                }
+            }
+            val nextTemplates = state.customTemplates.map { template ->
+                if (cleanName !in template.rules && cleanName !in template.featureLabels) {
+                    template
+                } else {
+                    template.copy(
+                        rules = template.rules - cleanName,
+                        featureLabels = template.featureLabels - cleanName
+                    )
+                }
+            }
+            state.copy(
+                appConfigs = nextConfigs,
+                customTemplates = nextTemplates,
+                customFeatures = state.customFeatures - cleanName
+            )
+        }
+    }
+
     fun duplicateAsCustomTemplate(source: FeatureTemplate): FeatureTemplate {
         val copy = FeatureTemplate(
             id = "custom_${System.currentTimeMillis()}",
@@ -290,7 +350,8 @@ class FeatureRepository private constructor(private val appContext: Context) {
                 current.copy(
                     appConfigs = current.appConfigs + parsed.appConfigs,
                     customTemplates = (current.customTemplates + parsed.customTemplates)
-                        .distinctBy { it.id }
+                        .distinctBy { it.id },
+                    customFeatures = current.customFeatures + parsed.customFeatures
                 )
             }
             parsed.appConfigs.size
@@ -378,6 +439,12 @@ class FeatureRepository private constructor(private val appContext: Context) {
             templatesArr.put(tplObj)
         }
         root.put("customTemplates", templatesArr)
+
+        val customFeaturesObj = JSONObject()
+        for ((name, label) in state.customFeatures) {
+            customFeaturesObj.put(name, label)
+        }
+        root.put("customFeatures", customFeaturesObj)
 
         val settingsObj = JSONObject().apply {
             put("themeMode", state.settings.themeMode.name)
@@ -503,6 +570,39 @@ class FeatureRepository private constructor(private val appContext: Context) {
             }
         }
 
+        val customFeatures = LinkedHashMap<String, String>()
+        root.optJSONObject("customFeatures")?.let { obj ->
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val name = keys.next().trim()
+                if (name.isNotEmpty()) {
+                    customFeatures[name] = obj.optString(name).trim()
+                }
+            }
+        }
+        val builtInNames = FeatureCatalog.KNOWN_FEATURES.mapTo(HashSet()) { it.name }
+        val nativeNames = runCatching {
+            appContext.packageManager.systemAvailableFeatures
+                ?.mapNotNull { info -> info?.name?.takeIf { it.isNotBlank() } }
+                ?.toSet()
+                ?: emptySet()
+        }.getOrDefault(emptySet())
+        fun registerLegacyCustom(name: String, label: String = "") {
+            val cleanName = name.trim()
+            if (cleanName.isEmpty() || cleanName in builtInNames || cleanName in nativeNames) return
+            if (!customFeatures.containsKey(cleanName)) {
+                customFeatures[cleanName] = label.trim()
+            }
+        }
+        for (config in appConfigs.values) {
+            for ((key, label) in config.featureLabels) registerLegacyCustom(key, label)
+            for (key in config.rules.keys) registerLegacyCustom(key)
+        }
+        for (template in customTemplates) {
+            for ((key, label) in template.featureLabels) registerLegacyCustom(key, label)
+            for (key in template.rules.keys) registerLegacyCustom(key)
+        }
+
         val settingsObj = root.optJSONObject("settings")
         val settings = if (settingsObj != null) {
             AppearanceSettings(
@@ -543,6 +643,7 @@ class FeatureRepository private constructor(private val appContext: Context) {
             revision = revision,
             appConfigs = appConfigs,
             customTemplates = customTemplates,
+            customFeatures = customFeatures,
             settings = settings,
             loadedStates = loadedStates
         )

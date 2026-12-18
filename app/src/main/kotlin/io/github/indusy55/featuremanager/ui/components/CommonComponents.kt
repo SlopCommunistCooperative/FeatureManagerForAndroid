@@ -536,7 +536,7 @@ fun CustomFeatureDialog(
 
     OverlayDialog(
         show = show,
-        title = stringResource(R.string.template_editor_add_custom_title),
+        title = stringResource(R.string.custom_feature_add_title),
         onDismissRequest = onDismissRequest
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(AppSpacing.md)) {

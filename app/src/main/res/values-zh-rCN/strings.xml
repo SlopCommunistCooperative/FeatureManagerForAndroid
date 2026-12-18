@@ -5,6 +5,7 @@
     <string name="nav_home">首页</string>
     <string name="nav_apps">应用</string>
     <string name="nav_templates">模板</string>
+    <string name="nav_features">特性</string>
     <string name="nav_settings">设置</string>
 
     <!-- 通用 -->
@@ -106,15 +107,29 @@
     <string name="template_editor_description">说明</string>
     <string name="template_editor_builtin_notice">内置模板不可直接修改，保存后会创建自定义副本。</string>
     <string name="template_editor_delete">删除模板</string>
-    <string name="template_editor_add_custom_title">添加自定义特性</string>
     <string name="template_editor_search">搜索特性</string>
-    <string name="template_editor_added_feature">已添加特性：%1$s</string>
     <string name="template_editor_feature_exists">该特性已存在</string>
     <string name="template_editor_feature_invalid">特性标识无效，请使用类似 org.chromium.arc 的格式</string>
     <string name="template_editor_saved">模板「%1$s」已保存</string>
     <string name="template_editor_empty_title">没有匹配的特性</string>
-    <string name="template_editor_empty_message">换个关键词，或添加自定义特性。</string>
+    <string name="template_editor_empty_message">换个关键词试试。</string>
     <string name="template_editor_delete_message">确定删除模板「%1$s」？此操作不可撤销。</string>
+
+    <!-- 特性 -->
+    <string name="features_title">特性</string>
+    <string name="features_search_placeholder">搜索特性</string>
+    <string name="features_filter_all">全部</string>
+    <string name="features_filter_builtin">内置</string>
+    <string name="features_filter_custom">自定义</string>
+    <string name="features_empty_title">没有匹配的特性</string>
+    <string name="features_empty_message">换个关键词或筛选条件试试。</string>
+    <string name="features_custom_empty_title">暂无自定义特性</string>
+    <string name="features_custom_empty_message">点击右上角 + 添加自定义特性。</string>
+    <string name="features_snack_added">已添加自定义特性“%1$s”</string>
+    <string name="features_snack_deleted">已删除自定义特性“%1$s”</string>
+    <string name="features_delete_title">删除自定义特性</string>
+    <string name="features_delete_message">删除“%1$s”？应用和模板中使用它的规则也会被移除。</string>
+    <string name="custom_feature_add_title">添加自定义特性</string>
 
     <!-- 应用规则 -->
     <string name="rules_detail_title">规则</string>
@@ -128,14 +143,12 @@
     <string name="custom_feature_display_name_label">显示名称</string>
     <string name="custom_feature_display_name_hint">可选，例如 桌面模式</string>
     <string name="action_delete_custom_feature">删除自定义特性</string>
-    <string name="snack_feature_removed">已删除自定义特性：%1$s</string>
     <string name="app_rules_enable_switch">启用</string>
     <string name="app_rules_loaded_line">已加载 · %1$s</string>
     <string name="app_rules_not_loaded">尚未在目标进程加载</string>
     <string name="app_rules_config_line">应用版本 %1$s</string>
     <string name="app_rules_applied_templates">已应用模板：%1$s</string>
     <string name="action_clear_rules">清空规则</string>
-    <string name="snack_feature_added">已添加并强制开启：%1$s</string>
     <string name="app_rules_apply_template">应用模板</string>
     <string name="app_rules_more_actions">更多操作</string>
     <string name="app_rules_choose_template">选择模板</string>
@@ -145,7 +158,7 @@
     <string name="snack_template_replaced">已替换规则并应用模板：%1$s</string>
     <string name="app_rules_search">搜索特性</string>
     <string name="app_rules_empty_title">没有匹配的特性</string>
-    <string name="app_rules_empty_message">试试其他关键词，或添加自定义特性。</string>
+    <string name="app_rules_empty_message">换个关键词试试。</string>
 
     <!-- 设置 -->
     <string name="settings_title">设置</string>
