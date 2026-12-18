@@ -301,9 +301,6 @@ fun HomeScreen(
                             color = MiuixTheme.colorScheme.error
                         ),
                         onClick = {
-                            val previousRules = actionConfig.rules
-                            val previousTemplates = actionConfig.appliedTemplates
-                            val previousLabels = actionConfig.featureLabels
                             actionPackage = null
                             repo.clearAppRules(actionConfig.packageName)
                             scope.launch {
@@ -316,12 +313,7 @@ fun HomeScreen(
                                     duration = SnackbarDuration.Long
                                 )
                                 if (result == SnackbarResult.ActionPerformed) {
-                                    repo.setAppRules(
-                                        actionConfig.packageName,
-                                        previousRules,
-                                        previousTemplates,
-                                        previousLabels
-                                    )
+                                    repo.restoreAppRules(actionConfig)
                                 }
                             }
                         }

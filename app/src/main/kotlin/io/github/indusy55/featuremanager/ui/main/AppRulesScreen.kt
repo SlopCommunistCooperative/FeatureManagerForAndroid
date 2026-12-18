@@ -131,9 +131,6 @@ fun AppRulesScreen(
     }
 
     fun runUndoable(message: String, action: () -> Unit) {
-        val previousRules = config.rules
-        val previousTemplates = config.appliedTemplates
-        val previousLabels = config.featureLabels
         action()
         scope.launch {
             val result = snackbarHostState.showSnackbar(
@@ -142,12 +139,7 @@ fun AppRulesScreen(
                 duration = SnackbarDuration.Long
             )
             if (result == SnackbarResult.ActionPerformed) {
-                repo.setAppRules(
-                    packageName,
-                    previousRules,
-                    previousTemplates,
-                    previousLabels
-                )
+                repo.restoreAppRules(config)
             }
         }
     }

@@ -98,34 +98,9 @@ class FeatureRepository private constructor(private val appContext: Context) {
         }
     }
 
-    fun setAppRules(
-        packageName: String,
-        rules: Map<String, Decision>,
-        appliedTemplates: List<String>? = null,
-        featureLabels: Map<String, String>? = null
-    ) {
+    fun restoreAppRules(previous: AppFeatureConfig) {
         mutate(bumpRevision = true, notifyChange = true) { state ->
-            val existing = state.appConfigs[packageName] ?: AppFeatureConfig(packageName = packageName)
-            val cleaned = rules
-                .mapKeys { it.key.trim() }
-                .filter { it.key.isNotEmpty() && it.value != Decision.DEFAULT }
-            val cleanedLabels = if (featureLabels != null) {
-                cleanFeatureLabels(featureLabels, cleaned.keys)
-            } else {
-                cleanFeatureLabels(existing.featureLabels, cleaned.keys)
-            }
-            val nextConfigs = state.appConfigs.toMutableMap()
-            if (cleaned.isEmpty()) {
-                nextConfigs.remove(packageName)
-            } else {
-                nextConfigs[packageName] = existing.copy(
-                    rules = cleaned,
-                    featureLabels = cleanedLabels,
-                    appliedTemplates = appliedTemplates ?: existing.appliedTemplates,
-                    updatedAt = System.currentTimeMillis()
-                )
-            }
-            state.copy(appConfigs = nextConfigs)
+            state.restoreAppRules(previous)
         }
     }
 
