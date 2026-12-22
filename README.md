@@ -1,6 +1,6 @@
 # Feature Manager
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](https://github.com/the-shop/mitnc/blob/main/LICENSE)
 [![libxposed API 102](https://img.shields.io/badge/libxposed-API%20102-blue.svg)](https://github.com/JingMatrix/libxposed-api)
 
 Feature Manager 是一个基于 [libxposed API 102](https://github.com/JingMatrix/libxposed-api) 的 Android Xposed 模块。它按应用覆写 `PackageManager` 对系统特性（system feature）的视图：为指定应用强制开启、屏蔽或补充特性，从而让该应用将设备识别为 PC、电视、平板、车机等不同形态，或验证应用对特定硬件/系统特性的依赖，同时不影响其他应用看到设备原始状态。
@@ -140,4 +140,4 @@ context.contentResolver.call(
 
 ## 开源协议
 
-[MIT](LICENSE) © 2026 indusy55
+[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE) © 2026 indusy55
